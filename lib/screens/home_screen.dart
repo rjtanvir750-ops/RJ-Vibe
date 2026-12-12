@@ -28,21 +28,24 @@ class _HomeScreenState extends State<HomeScreen> {
   int _searchToken = 0;
 
   // Fresh videos rail: new YouTube results on every app entry / refresh.
-  static const List<String> _freshTopics = [
-    'trending music video',
-    'bangla natok',
-    'viral video',
-    'sports highlights',
-    'movie trailer',
-    'funny moments',
-    'travel documentary',
-    'tech review',
-  ];
+  static const Map<String, List<String>> _categoryTopics = {
+    'for_you': ['trending today', 'viral video', 'best of today'],
+    'subscriptions': ['new upload today', 'latest video', 'creator upload'],
+    'shorts': ['shorts viral', 'funny shorts', 'short video'],
+    'music': ['trending music', 'new song 2026', 'hit music video'],
+    'podcasts': ['podcast', 'podcast interview', 'new podcast episode'],
+    'trending': ['trending now', 'trending 2026', 'viral trending'],
+    'global_charts': ['top charts music', 'Billboard top songs', 'global hit'],
+    'jiosaavn_desi': ['desi songs', 'hindi songs new', 'bangla song new'],
+    'gaming': ['gaming highlights', 'new game trailer', 'esports highlights'],
+    'movies': ['movie trailer', 'bangla natok', 'movie scenes'],
+    'news': ['latest news', 'breaking news today', 'bd news today'],
+    'live': ['live stream', 'live now', 'live cricket'],
+  };
   bool _didInitHome = false;
   List<YoutubeSearchResult> _freshVideos = const [];
-  bool _freshLoading = false;
+  bool _freshLoading = true;
   int _topicIndex = 0;
-  int _feedOffset = 0;
   int _heroIndex = 0;
 
   @override
@@ -57,8 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_didInitHome) return;
     _didInitHome = true;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    _feedOffset = nowMs % 1000;
-    _topicIndex = nowMs % _freshTopics.length;
+    _topicIndex = nowMs % 3;
     final state = AppStateScope.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadFreshVideos(state);
@@ -69,7 +71,9 @@ class _HomeScreenState extends State<HomeScreen> {
     // Widget tests run with fake async timers; skip the network fetch
     // there so no timers are left pending after the test.
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
-    final topic = _freshTopics[_topicIndex % _freshTopics.length];
+    final catId = feedCategories[_selectedCategory].id;
+    final topics = _categoryTopics[catId] ?? _categoryTopics['for_you']!;
+    final topic = topics[_topicIndex % topics.length];
     if (mounted) setState(() => _freshLoading = true);
     try {
       final results = await state
@@ -77,7 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
           .timeout(const Duration(seconds: 10));
       if (!mounted) return;
       setState(() {
-        _freshVideos = results.take(12).toList();
+        _freshVideos = results.take(20).toList();
         _freshLoading = false;
       });
     } catch (_) {
@@ -90,42 +94,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// next hero clip — so Home looks new every time.
   Future<void> _refreshHome(AppState state) async {
     _topicIndex++;
-    _feedOffset += 7;
     _heroIndex = (_heroIndex + 1) % heroPreviewUrls.length;
     setState(() {});
     await _loadFreshVideos(state);
-  }
-
-  List<MediaItem> _filteredItems() {
-    final selectedCatId = feedCategories[_selectedCategory].id;
-    final q = _searchQuery.trim().toLowerCase();
-
-    var items = homeFeedItems;
-    if (_feedOffset > 0 && items.length > 1) {
-      final off = _feedOffset % items.length;
-      items = [...items.sublist(off), ...items.sublist(0, off)];
-    }
-    return items.where((item) {
-      final matchesCat = selectedCatId == 'for_you' || item.category == selectedCatId;
-      final matchesQuery = q.isEmpty ||
-          item.title.toLowerCase().contains(q) ||
-          item.channel.toLowerCase().contains(q) ||
-          item.category.toLowerCase().contains(q);
-      return matchesCat && matchesQuery;
-    }).toList();
-  }
-
-  void _openPlayer(BuildContext context, MediaItem item) {
-    Navigator.pushNamed(
-      context,
-      '/player',
-      arguments: PlayerRouteArgs(
-        title: item.title,
-        url: item.playableUrl,
-        thumbnailAsset: item.thumbnailAsset,
-        durationSec: item.durationSec,
-      ),
-    );
   }
 
   void _openHero(BuildContext context) {
@@ -231,7 +202,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _buildFreshCard(BuildContext context, AppState state, YoutubeSearchResult r) {
+  /// Professional YouTube-style card: real thumbnail, duration badge,
+  /// channel avatar/meta, subtle download action. No fake badges.
+  Widget _buildYtResultCard(BuildContext context, AppState state, YoutubeSearchResult r) {
+    final meta = [
+      r.author,
+      if (r.viewsText.isNotEmpty) r.viewsText,
+    ].join(' • ');
     return GestureDetector(
       onTap: () => Navigator.pushNamed(
         context,
@@ -243,92 +220,92 @@ class _HomeScreenState extends State<HomeScreen> {
           durationSec: r.durationSec,
         ),
       ),
-      child: Container(
-        width: 262,
-        margin: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1F1F24),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white10),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                    child: Image.network(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
                       r.thumbnailUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (c, e, st) => Image.asset(thumbCinema, fit: BoxFit.cover),
-                    ),
-                  ),
-                  const Center(
-                    child: CircleAvatar(
-                      radius: 20,
-                      backgroundColor: Color(0xCCEF4444),
-                      child: Icon(Icons.play_arrow_rounded, color: Colors.white),
-                    ),
-                  ),
-                  if (r.durationSec > 0)
-                    Positioned(
-                      bottom: 6,
-                      right: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.black87,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          formatDuration(r.durationSec),
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-                        ),
+                      errorBuilder: (c, e, st) => Image.asset(
+                        thumbCinema,
+                        fit: BoxFit.cover,
                       ),
                     ),
-                ],
+                    if (r.durationSec > 0)
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.8),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            formatDuration(r.durationSec),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    r.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: const Color(0xFF27272E),
+                  child: Text(
+                    r.author.isNotEmpty ? r.author[0].toUpperCase() : 'R',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
                   ),
-                  Row(
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          r.author,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10, color: Colors.grey),
-                        ),
+                      Text(
+                        r.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.25),
                       ),
-                      IconButton(
-                        tooltip: state.tr('Download', 'ডাউনলোড'),
-                        icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444), size: 20),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                        onPressed: () => showDownloadOptionsSheet(
-                          context,
-                          title: r.title,
-                          url: r.url,
-                          thumbnailAsset: thumbCinema,
-                          durationSec: r.durationSec,
-                        ),
+                      const SizedBox(height: 3),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                IconButton(
+                  tooltip: state.tr('Download', 'ডাউনলোড'),
+                  icon: const Icon(Icons.download_outlined, color: Colors.white70, size: 20),
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  onPressed: () => showDownloadOptionsSheet(
+                    context,
+                    title: r.title,
+                    url: r.url,
+                    thumbnailAsset: thumbCinema,
+                    durationSec: r.durationSec,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -336,105 +313,48 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildYtResultCard(BuildContext context, AppState state, YoutubeSearchResult r) {
-    return GestureDetector(
-      onTap: () => Navigator.pushNamed(
-        context,
-        '/player',
-        arguments: PlayerRouteArgs(
-          title: r.title,
-          url: r.url,
-          thumbnailAsset: thumbCinema,
-          durationSec: r.durationSec,
-        ),
-      ),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1F1F24),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white10),
-        ),
-        child: Column(
-          children: [
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Image.network(
-                      r.thumbnailUrl,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorBuilder: (c, e, st) => Image.asset(
-                        thumbCinema,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                      ),
-                    ),
-                  ),
-                ),
-                const Positioned.fill(
-                  child: Center(
-                    child: CircleAvatar(
-                      backgroundColor: Color(0xD9EF4444),
-                      child: Icon(Icons.play_arrow_rounded, color: Colors.white),
-                    ),
-                  ),
-                ),
-                if (r.durationSec > 0)
-                  Positioned(
-                    bottom: 10,
-                    right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        formatDuration(r.durationSec),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFFEF4444),
-                child: Text(
-                  r.author.isNotEmpty ? r.author[0].toUpperCase() : 'R',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-              ),
-              title: Text(
-                r.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              subtitle: Text(
-                r.viewsText.isEmpty ? r.author : '${r.author} • ${r.viewsText}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-              trailing: IconButton(
-                tooltip: state.tr('Download', 'ডাউনলোড'),
-                icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444)),
-                onPressed: () => showDownloadOptionsSheet(
-                  context,
-                  title: r.title,
-                  url: r.url,
-                  thumbnailAsset: thumbCinema,
-                  durationSec: r.durationSec,
-                ),
+  Widget _buildSkeletonCard() {
+    Widget bar(double w, double h) => Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1F1F24),
+            borderRadius: BorderRadius.circular(6),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF1F1F24),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CircleAvatar(radius: 18, backgroundColor: Color(0xFF1F1F24)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    bar(240, 14),
+                    const SizedBox(height: 6),
+                    bar(160, 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -442,8 +362,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
-    final filtered = _filteredItems();
-    final directClips = homeFeedItems.where((e) => e.directStreamUrl != null).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -558,47 +476,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-          if (!_searching &&
-              _ytResults.isEmpty &&
-              (_freshLoading || _freshVideos.isNotEmpty)) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      state.tr('Fresh videos for you', 'আপনার জন্য নতুন ভিডিও'),
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _refreshHome(state),
-                    icon: const Icon(Icons.refresh, size: 16),
-                    label: Text(state.tr('Refresh', 'রিফ্রেশ')),
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
-                  ),
-                ],
-              ),
-            ),
-            if (_freshLoading && _freshVideos.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: CircularProgressIndicator(color: Color(0xFFEF4444)),
-                ),
-              )
-            else
-              SizedBox(
-                height: 198,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: _freshVideos.length,
-                  itemBuilder: (c, i) => _buildFreshCard(context, state, _freshVideos[i]),
-                ),
-              ),
-          ],
-
           if (_searching || _ytResults.isNotEmpty || _ytError != null) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
@@ -648,7 +525,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 final cat = feedCategories[index];
                 final isSelected = _selectedCategory == index;
                 return GestureDetector(
-                  onTap: () => setState(() => _selectedCategory = index),
+                  onTap: () {
+                    setState(() {
+                      _selectedCategory = index;
+                      _topicIndex = DateTime.now().millisecondsSinceEpoch % 3;
+                      _freshVideos = const [];
+                    });
+                    _loadFreshVideos(state);
+                  },
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -708,270 +592,56 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          // Instant Direct-Play Cinema Row
+          // Feed header (real videos for the selected category)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  state.tr('Instant Stream & Download', 'তাৎক্ষণিক স্ট্রিম ও ডাউনলোড'),
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-                GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, '/site-directory'),
+                Expanded(
                   child: Text(
-                    state.tr('Explore Sites >', 'সব সাইট >'),
-                    style: const TextStyle(color: Color(0xFFEF4444), fontSize: 13, fontWeight: FontWeight.w600),
+                    feedCategories[_selectedCategory].name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                 ),
+                if (!_freshLoading && _freshVideos.isNotEmpty)
+                  Text(
+                    '${_freshVideos.length} ${state.tr('videos', 'টি ভিডিও')}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
               ],
             ),
           ),
-          SizedBox(
-            height: 192,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: directClips.length,
-              itemBuilder: (context, i) {
-                final item = directClips[i];
-                return GestureDetector(
-                  onTap: () => _openPlayer(context, item),
-                  child: Container(
-                    width: 158,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1F1F24),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white10),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              ClipRRect(
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                                child: Image.asset(item.thumbnailAsset, fit: BoxFit.cover),
-                              ),
-                              const Center(
-                                child: CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor: Color(0xCCEF4444),
-                                  child: Icon(Icons.play_arrow_rounded, color: Colors.white),
-                                ),
-                              ),
-                              Positioned(
-                                bottom: 6,
-                                right: 6,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black87,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    formatDuration(item.durationSec),
-                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${item.channel} • ${item.quality}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 10, color: Colors.grey),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Main Filtered Feed
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  feedCategories[_selectedCategory].name,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  '${filtered.length} ${state.tr('items', 'টি আইটেম')}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
-            ),
-          ),
-          if (filtered.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Text(
-                  state.tr('No matching items found.', 'কোনো মিল পাওয়া যায়নি।'),
-                  style: const TextStyle(color: Colors.grey),
-                ),
-              ),
-            )
+          if (_freshLoading && _freshVideos.isEmpty)
+            ...List.generate(4, (_) => _buildSkeletonCard())
+          else if (_freshVideos.isNotEmpty)
+            ..._freshVideos.map((r) => _buildYtResultCard(context, state, r))
           else
-            ...filtered.map((item) {
-              final saved = state.isSavedWatchLater(item.url);
-              return GestureDetector(
-                onTap: () => _openPlayer(context, item),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1F1F24),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white10),
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                children: [
+                  const Icon(Icons.cloud_off_outlined, size: 44, color: Colors.grey),
+                  const SizedBox(height: 12),
+                  Text(
+                    state.tr(
+                      'Could not load fresh videos. Check your internet and pull down to refresh.',
+                      'নতুন ভিডিও লোড করা যায়নি। ইন্টারনেট দেখে নিচে টেনে রিফ্রেশ করুন।',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.grey, fontSize: 13),
                   ),
-                  child: Column(
-                    children: [
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                            child: AspectRatio(
-                              aspectRatio: 16 / 9,
-                              child: Image.asset(item.thumbnailAsset, fit: BoxFit.cover, width: double.infinity),
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [Colors.transparent, Color(0x99000000)],
-                                ),
-                              ),
-                              child: const Center(
-                                child: CircleAvatar(
-                                  radius: 26,
-                                  backgroundColor: Color(0xD9EF4444),
-                                  child: Icon(Icons.play_arrow_rounded, size: 34, color: Colors.white),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            top: 10,
-                            left: 10,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: item.isLive ? const Color(0xFFEF4444) : Colors.black87,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                item.isLive ? 'LIVE' : item.quality,
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 10,
-                            right: 10,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: Colors.black87,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                formatDuration(item.durationSec),
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: const Color(0xFFEF4444),
-                          child: Text(
-                            item.channel.isNotEmpty ? item.channel[0].toUpperCase() : 'R',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        title: Text(
-                          item.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                        subtitle: Text(
-                          '${item.channel} • ${item.views} • ${item.publishedAt}',
-                          style: const TextStyle(color: Colors.grey, fontSize: 12),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: state.tr('Save for later', 'পরে দেখার জন্য সেভ করুন'),
-                              icon: Icon(
-                                saved ? Icons.bookmark : Icons.bookmark_border,
-                                color: saved ? const Color(0xFFEF4444) : Colors.white70,
-                              ),
-                              onPressed: () {
-                                state.toggleWatchLater(
-                                  title: item.title,
-                                  url: item.url,
-                                  thumbnailAsset: item.thumbnailAsset,
-                                  durationSec: item.durationSec,
-                                );
-                                showAppSnackBar(
-                                  context,
-                                  saved
-                                      ? state.tr('Removed from Watch Later', 'Watch Later থেকে সরানো হয়েছে')
-                                      : state.tr('Saved to Watch Later', 'Watch Later-এ সেভ হয়েছে'),
-                                );
-                              },
-                            ),
-                            IconButton(
-                              tooltip: state.tr('Download', 'ডাউনলোড'),
-                              icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444)),
-                              onPressed: () => showDownloadOptionsSheet(
-                                context,
-                                title: item.title,
-                                url: item.playableUrl,
-                                thumbnailAsset: item.thumbnailAsset,
-                                durationSec: item.durationSec,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: () => _loadFreshVideos(state),
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: Text(state.tr('Retry', 'আবার চেষ্টা করুন')),
                   ),
-                ),
-              );
-            }),
+                ],
+              ),
+            ),
         ],
       ),
       ),
