@@ -640,7 +640,7 @@ class AppState extends ChangeNotifier {
         final streams = await _youtube.fetchFormats(cleanUrl);
         final video = streams.where((f) => f.kind == YoutubeFormatKind.video).toList();
         final chosen = video.isNotEmpty ? video.first : streams.first;
-        return startYoutubeDownload(
+        return await startYoutubeDownload(
           title: title,
           url: cleanUrl,
           streamTag: chosen.tag,

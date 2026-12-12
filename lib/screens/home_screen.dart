@@ -77,7 +77,18 @@ class _HomeScreenState extends State<HomeScreen> {
       } else {
         state.openInAppBrowser(val);
       }
+      return;
     }
+
+    final looksLikeDomain = !val.contains(' ') && val.contains('.') && !val.endsWith('.');
+    if (looksLikeDomain) {
+      state.openInAppBrowser('https://$val');
+      return;
+    }
+
+    // Anything else is a web search through the engine picked in the Browser
+    // (Google by default), so the home search field searches the whole web.
+    state.openInAppBrowser(state.activeSearchEngine.queryUrl(val));
   }
 
   @override

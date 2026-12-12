@@ -559,17 +559,19 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   Widget _buildWebActions(AppState state) {
+    final ytId = extractYouTubeId(_args!.url);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Wrap(
         spacing: 8,
         runSpacing: 6,
         children: [
-          OutlinedButton.icon(
-            onPressed: () => _openExternal('https://www.youtube.com/watch?v=${extractYouTubeId(_args!.url) ?? ''}'),
-            icon: const Icon(Icons.smart_display, size: 18),
-            label: Text(state.tr('Open in YouTube', 'ইউটিউবে খুলুন')),
-          ),
+          if (ytId != null)
+            OutlinedButton.icon(
+              onPressed: () => _openExternal('https://www.youtube.com/watch?v=$ytId'),
+              icon: const Icon(Icons.smart_display, size: 18),
+              label: Text(state.tr('Open in YouTube', 'ইউটিউবে খুলুন')),
+            ),
           OutlinedButton.icon(
             onPressed: () => _openExternal(_args!.url),
             icon: const Icon(Icons.open_in_new, size: 18),

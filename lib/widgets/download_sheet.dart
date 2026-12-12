@@ -172,7 +172,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     } else {
       _started = false;
       Navigator.pop(context);
-      _showServerOrBrowserHint(rootContext, state, widget.url);
+      if (rootContext.mounted) {
+        _showServerOrBrowserHint(rootContext, state, widget.url);
+      }
     }
   }
 

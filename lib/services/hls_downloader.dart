@@ -71,6 +71,7 @@ class HlsDownloader {
     var received = 0;
     var downloadedDuration = 0.0;
     var index = 0;
+    var cancelled = false;
 
     try {
       for (final initUrl in initSegments) {
@@ -81,12 +82,8 @@ class HlsDownloader {
 
       for (final segmentUrl in segments) {
         if (isCancelled()) {
-          await sink.flush();
-          await sink.close();
-          if (await file.exists()) {
-            await file.delete();
-          }
-          return false;
+          cancelled = true;
+          break;
         }
         final bytes = await _fetchBytes(segmentUrl, referer: mediaUri.toString());
         sink.add(bytes);
@@ -100,6 +97,13 @@ class HlsDownloader {
     } finally {
       await sink.flush();
       await sink.close();
+    }
+
+    if (cancelled) {
+      if (await file.exists()) {
+        await file.delete();
+      }
+      return false;
     }
 
     final length = await file.exists() ? await file.length() : 0;
