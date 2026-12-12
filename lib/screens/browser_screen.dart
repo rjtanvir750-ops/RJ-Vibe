@@ -317,6 +317,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       floatingActionButton: Padding(
               padding: const EdgeInsets.only(bottom: 76),
               child: FloatingActionButton.extended(
+                heroTag: 'browserDownloadFab',
                 backgroundColor: const Color(0xFFEF4444),
                 icon: const Icon(Icons.download_rounded, color: Colors.white),
                 label: Text(

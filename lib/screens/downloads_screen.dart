@@ -120,6 +120,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 84),
         child: FloatingActionButton.extended(
+          heroTag: 'downloadsAddFab',
           onPressed: () => _showAddLinkDialog(context, state),
           backgroundColor: const Color(0xFFEF4444),
           icon: const Icon(Icons.add, color: Colors.white),
