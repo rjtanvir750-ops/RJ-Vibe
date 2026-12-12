@@ -11,10 +11,10 @@ import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
 
 class _BrowserTab {
-  String url;
-  String title;
+  String url = '';
+  String title = 'RJ Vibe Browser';
   bool incognito;
-  _BrowserTab({this.url = '', this.title = 'RJ Vibe Browser', this.incognito = false});
+  _BrowserTab({this.incognito = false});
 }
 
 class BrowserScreen extends StatefulWidget {
