@@ -29,8 +29,10 @@ class MediaConverter {
         '+faststart',
         outPath,
       ]);
-      final returnCode = await session.getReturnCode();
-      if (!ReturnCode.isSuccess(returnCode)) {
+      // The minimal package does not export ReturnCode, so check the
+      // session state by name instead ('completed' on success).
+      final state = await session.getState();
+      if (state.name != 'completed') {
         final out = File(outPath);
         if (await out.exists()) await out.delete();
         return null;
