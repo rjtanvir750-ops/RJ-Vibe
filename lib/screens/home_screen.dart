@@ -25,17 +25,82 @@ class _HomeScreenState extends State<HomeScreen> {
   String _submittedQuery = '';
   int _searchToken = 0;
 
+  // Fresh videos rail: new YouTube results on every app entry / refresh.
+  static const List<String> _freshTopics = [
+    'trending music video',
+    'bangla natok',
+    'viral video',
+    'sports highlights',
+    'movie trailer',
+    'funny moments',
+    'travel documentary',
+    'tech review',
+  ];
+  bool _didInitHome = false;
+  List<YoutubeSearchResult> _freshVideos = const [];
+  bool _freshLoading = false;
+  int _topicIndex = 0;
+  int _feedOffset = 0;
+  int _heroIndex = 0;
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didInitHome) return;
+    _didInitHome = true;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    _feedOffset = nowMs % 1000;
+    _topicIndex = nowMs % _freshTopics.length;
+    final state = AppStateScope.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadFreshVideos(state);
+    });
+  }
+
+  Future<void> _loadFreshVideos(AppState state) async {
+    final topic = _freshTopics[_topicIndex % _freshTopics.length];
+    if (mounted) setState(() => _freshLoading = true);
+    try {
+      final results = await state
+          .searchYoutubeVideos(topic)
+          .timeout(const Duration(seconds: 10));
+      if (!mounted) return;
+      setState(() {
+        _freshVideos = results.take(12).toList();
+        _freshLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _freshLoading = false);
+    }
+  }
+
+  /// Pull-to-refresh / refresh button: next topic, reshuffled feed,
+  /// next hero clip — so Home looks new every time.
+  Future<void> _refreshHome(AppState state) async {
+    _topicIndex++;
+    _feedOffset += 7;
+    _heroIndex = (_heroIndex + 1) % heroPreviewUrls.length;
+    setState(() {});
+    await _loadFreshVideos(state);
+  }
+
   List<MediaItem> _filteredItems() {
     final selectedCatId = feedCategories[_selectedCategory].id;
     final q = _searchQuery.trim().toLowerCase();
 
-    return homeFeedItems.where((item) {
+    var items = homeFeedItems;
+    if (_feedOffset > 0 && items.length > 1) {
+      final off = _feedOffset % items.length;
+      items = [...items.sublist(off), ...items.sublist(0, off)];
+    }
+    return items.where((item) {
       final matchesCat = selectedCatId == 'for_you' || item.category == selectedCatId;
       final matchesQuery = q.isEmpty ||
           item.title.toLowerCase().contains(q) ||
@@ -159,6 +224,111 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       });
     }
+  }
+
+  Widget _buildFreshCard(BuildContext context, AppState state, YoutubeSearchResult r) {
+    return GestureDetector(
+      onTap: () => Navigator.pushNamed(
+        context,
+        '/player',
+        arguments: PlayerRouteArgs(
+          title: r.title,
+          url: r.url,
+          thumbnailAsset: thumbCinema,
+          durationSec: r.durationSec,
+        ),
+      ),
+      child: Container(
+        width: 262,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1F1F24),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                    child: Image.network(
+                      r.thumbnailUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (c, e, st) => Image.asset(thumbCinema, fit: BoxFit.cover),
+                    ),
+                  ),
+                  const Center(
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: Color(0xCCEF4444),
+                      child: Icon(Icons.play_arrow_rounded, color: Colors.white),
+                    ),
+                  ),
+                  if (r.durationSec > 0)
+                    Positioned(
+                      bottom: 6,
+                      right: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          formatDuration(r.durationSec),
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    r.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          r.author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 10, color: Colors.grey),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: state.tr('Download', 'ডাউনলোড'),
+                        icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444), size: 20),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                        onPressed: () => showDownloadOptionsSheet(
+                          context,
+                          title: r.title,
+                          url: r.url,
+                          thumbnailAsset: thumbCinema,
+                          durationSec: r.durationSec,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildYtResultCard(BuildContext context, AppState state, YoutubeSearchResult r) {
@@ -290,6 +460,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: state.tr('Refresh — new videos', 'রিফ্রেশ — নতুন ভিডিও'),
+            icon: const Icon(Icons.refresh),
+            onPressed: () => _refreshHome(state),
+          ),
+          IconButton(
             tooltip: state.tr('Search or Paste URL', 'খুঁজুন বা লিংক দিন'),
             icon: Icon(_showSearch ? Icons.close : Icons.search),
             onPressed: () {
@@ -339,11 +514,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: RefreshIndicator(
+        color: const Color(0xFFEF4444),
+        onRefresh: () => _refreshHome(state),
+        child: ListView(
         padding: const EdgeInsets.only(bottom: 110),
         children: [
           if (!_searching && _ytResults.isEmpty)
-            HeroVideo(onOpen: () => _openHero(context)),
+            HeroVideo(
+              key: ValueKey(_heroIndex),
+              url: heroPreviewUrls[_heroIndex],
+              onOpen: () => _openHero(context),
+            ),
           if (_showSearch)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -370,6 +552,47 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+
+          if (!_searching &&
+              _ytResults.isEmpty &&
+              (_freshLoading || _freshVideos.isNotEmpty)) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      state.tr('Fresh videos for you', 'আপনার জন্য নতুন ভিডিও'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _refreshHome(state),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: Text(state.tr('Refresh', 'রিফ্রেশ')),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
+                  ),
+                ],
+              ),
+            ),
+            if (_freshLoading && _freshVideos.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  child: CircularProgressIndicator(color: Color(0xFFEF4444)),
+                ),
+              )
+            else
+              SizedBox(
+                height: 198,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: _freshVideos.length,
+                  itemBuilder: (c, i) => _buildFreshCard(context, state, _freshVideos[i]),
+                ),
+              ),
+          ],
 
           if (_searching || _ytResults.isNotEmpty || _ytError != null) ...[
             Padding(
@@ -745,6 +968,7 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             }),
         ],
+      ),
       ),
     );
   }

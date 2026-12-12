@@ -52,6 +52,12 @@ class PageMediaExtractor {
     caseSensitive: false,
   );
 
+  /// Direct X/Twitter media files (video.twimg.com mp4/m3u8 links).
+  static final RegExp _twimgVideo = RegExp(
+    r'''(https?://video\.twimg\.com/[^\s"'<>\\]+)''',
+    caseSensitive: false,
+  );
+
   static final RegExp _title = RegExp(
     r'''<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']''',
     caseSensitive: false,
@@ -110,9 +116,12 @@ class PageMediaExtractor {
     // Priority: JSON-embedded direct-play URLs (TikTok/Facebook players),
     // then og:video meta tags (both attribute orders), then any media
     // URL found anywhere in the page (absolute or relative).
-    final priority = resolveAll(
-      _jsonVideoKey.allMatches(normalized).map((m) => m.group(1)!),
-    );
+    final priority = resolveAll([
+      for (final m in _twimgVideo.allMatches(normalized))
+        if (m.group(1)!.contains('.mp4') || m.group(1)!.contains('.m3u8'))
+          m.group(1)!,
+      for (final m in _jsonVideoKey.allMatches(normalized)) m.group(1)!,
+    ]);
     final og = resolveAll([
       for (final m in _ogVideo.allMatches(normalized)) m.group(1)!,
       for (final m in _ogVideoRev.allMatches(normalized)) m.group(1)!,

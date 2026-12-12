@@ -58,6 +58,6 @@ jobs:
       - name: Upload RJ Vibe APK
         uses: actions/upload-artifact@v4
         with:
-          name: RJ-Vibe-v1.3.3-APK
+          name: RJ-Vibe-v1.3.4-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30

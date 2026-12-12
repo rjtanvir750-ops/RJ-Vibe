@@ -6,9 +6,12 @@ import '../data/seed_data.dart';
 /// Muted, looping video that starts as soon as the home tab is built, so the
 /// app shows moving video immediately after launch instead of a static poster.
 class HeroVideo extends StatefulWidget {
-  const HeroVideo({super.key, required this.onOpen});
+  const HeroVideo({super.key, required this.onOpen, this.url});
 
   final VoidCallback onOpen;
+
+  /// Clip to play; rotates on Home refresh. Defaults to [heroPreviewUrl].
+  final String? url;
 
   @override
   State<HeroVideo> createState() => _HeroVideoState();
@@ -27,7 +30,7 @@ class _HeroVideoState extends State<HeroVideo> {
 
   Future<void> _start() async {
     final controller = VideoPlayerController.networkUrl(
-      Uri.parse(heroPreviewUrl),
+      Uri.parse(widget.url ?? heroPreviewUrl),
       httpHeaders: const {
         'User-Agent':
             'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',

@@ -132,7 +132,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   document.querySelectorAll('video source').forEach(function(s){ push(s.src); });
   try {
     performance.getEntriesByType('resource').forEach(function(r){
-      if(/\\.(mp4|m3u8|mpd|webm|m4a|mp3)(\\?|#|\$)/i.test(r.name)) push(r.name);
+      if(/\\.(mp4|m3u8|mpd|webm|m4a|mp3)(\\?|#|\$)/i.test(r.name) || r.name.indexOf('video.twimg.com')>=0) push(r.name);
     });
   } catch(e){}
   return JSON.stringify(urls.slice(0, 12));
@@ -511,7 +511,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             _siteIcon(context, 'YouTube', Icons.play_circle_fill, Colors.red, url: 'https://www.youtube.com'),
             _siteIcon(context, 'TikTok', Icons.music_note, Colors.white, url: 'https://www.tiktok.com'),
             _siteIcon(context, 'Facebook', Icons.facebook, Colors.blue, url: 'https://www.facebook.com/watch'),
-            _siteIcon(context, 'Archive', Icons.movie_filter, Colors.orangeAccent, url: 'https://archive.org/details/movies'),
+            _siteIcon(context, 'X / Twitter', Icons.close, Colors.white, url: 'https://x.com'),
             _siteIcon(context, 'Instagram', Icons.camera_alt, Colors.pinkAccent, url: 'https://www.instagram.com'),
             _siteIcon(context, '100+ Sites', Icons.public, const Color(0xFFEF4444), route: '/site-directory'),
             _siteIcon(context, 'AI Models', Icons.auto_awesome, Colors.amber, route: '/ai-models'),
