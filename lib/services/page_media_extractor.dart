@@ -8,20 +8,29 @@ class ExtractedMedia {
     required this.url,
     required this.isHls,
     this.title,
+    this.audioUrl,
   });
 
   final String url;
   final bool isHls;
   final String? title;
+
+  /// Separate audio track URL (video+audio need merging after download).
+  final String? audioUrl;
 }
 
 /// Finds a downloadable video stream (direct file or HLS playlist) inside an
 /// ordinary web page, so links like Facebook/TikTok/publisher pages can be
 /// saved without any external server.
 class PageMediaExtractor {
-  PageMediaExtractor(this._dio);
+  PageMediaExtractor(this._dio, {this.ytdlpExtract});
 
   final Dio _dio;
+
+  /// Optional yt-dlp bridge (native Python engine): given a page URL and
+  /// optional cookie header, returns the yt-dlp JSON info string.
+  final Future<String?> Function(String url, String? cookieHeader)?
+      ytdlpExtract;
 
   static final RegExp _videoExt = RegExp(
     r'''(https?://[^\s"'<>\\]+?\.(?:mp4|m4v|webm|mov|m3u8|mpd|mp3|m4a)(?:\?[^\s"'<>\\]*)?)''',
@@ -155,7 +164,13 @@ class PageMediaExtractor {
       for (final m in _relativeExt.allMatches(normalized)) m.group(1)!,
     ]);
 
-    if (priority.isEmpty && og.isEmpty && rest.isEmpty) return null;
+    if (priority.isEmpty && og.isEmpty && rest.isEmpty) {
+      // Last resort: the bundled yt-dlp engine handles pages our HTML
+      // scraping cannot (JS players, embeds, exotic sites).
+      final viaYtdlp = await _extractViaYtdlp(uri, cookieHeader);
+      if (viaYtdlp != null) return viaYtdlp;
+      return null;
+    }
 
     final String chosen;
     if (priority.isNotEmpty) {
@@ -415,6 +430,89 @@ class PageMediaExtractor {
           title: data['title']?.toString(),
         );
       }
+    }
+    return null;
+  }
+
+  Future<ExtractedMedia?> _extractViaYtdlp(
+    Uri uri,
+    String? cookieHeader,
+  ) async {
+    final fn = ytdlpExtract;
+    if (fn == null) return null;
+    String? raw;
+    try {
+      raw = await fn(uri.toString(), cookieHeader);
+    } catch (_) {
+      return null;
+    }
+    if (raw == null || raw.isEmpty) return null;
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return null;
+    }
+    if (decoded is! Map || decoded['error'] != null) return null;
+    final formats = decoded['formats'];
+    if (formats is! List || formats.isEmpty) return null;
+    final title = decoded['title']?.toString();
+
+    int score(Map f) {
+      final h = (f['height'] as num?)?.toInt() ?? 0;
+      final w = (f['width'] as num?)?.toInt() ?? 0;
+      final tbr = (f['tbr'] as num?)?.toInt() ?? 0;
+      return h * 100000 + w * 100 + tbr;
+    }
+
+    Map? bestMuxed;
+    Map? bestVideo;
+    Map? bestAudio;
+    for (final f in formats) {
+      if (f is! Map) continue;
+      final furl = f['url']?.toString();
+      if (furl == null || furl.isEmpty) continue;
+      final vc = f['vcodec']?.toString() ?? '';
+      final ac = f['acodec']?.toString() ?? '';
+      final hasV = vc.isNotEmpty && vc != 'none';
+      final hasA = ac.isNotEmpty && ac != 'none';
+      if (hasV && hasA) {
+        if (bestMuxed == null || score(f) > score(bestMuxed)) bestMuxed = f;
+      } else if (hasV) {
+        if (bestVideo == null || score(f) > score(bestVideo)) bestVideo = f;
+      } else if (hasA) {
+        final tbr = (f['tbr'] as num?)?.toInt() ?? 0;
+        final bestTbr = (bestAudio?['tbr'] as num?)?.toInt() ?? 0;
+        if (bestAudio == null || tbr > bestTbr) bestAudio = f;
+      }
+    }
+
+    if (bestMuxed != null) {
+      final u = bestMuxed['url'].toString();
+      return ExtractedMedia(
+        url: u,
+        isHls: u.contains('.m3u8'),
+        title: title,
+      );
+    }
+    if (bestVideo != null && bestAudio != null) {
+      return ExtractedMedia(
+        url: bestVideo['url'].toString(),
+        isHls: false,
+        title: title,
+        audioUrl: bestAudio['url'].toString(),
+      );
+    }
+    if (bestVideo != null) {
+      final u = bestVideo['url'].toString();
+      return ExtractedMedia(url: u, isHls: u.contains('.m3u8'), title: title);
+    }
+    if (bestAudio != null) {
+      return ExtractedMedia(
+        url: bestAudio['url'].toString(),
+        isHls: false,
+        title: title,
+      );
     }
     return null;
   }

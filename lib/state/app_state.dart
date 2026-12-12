@@ -24,6 +24,10 @@ enum DownloadStartOutcome {
   alreadyActive,
 }
 
+class _DownloadCancelled implements Exception {
+  const _DownloadCancelled();
+}
+
 class AppState extends ChangeNotifier {
   static const _kLanguage = 'rjv_language';
   static const _kProfileName = 'rjv_profile_name';
@@ -94,10 +98,13 @@ class AppState extends ChangeNotifier {
       MethodChannel('rjvibe/downloadService');
   static const MethodChannel _storageChannel =
       MethodChannel('rjvibe/storage');
+  static const MethodChannel _ytdlpChannel =
+      MethodChannel('rjvibe/ytdlp');
   bool _dlServiceRunning = false;
   int _lastServiceSyncMs = 0;
   late final HlsDownloader _hls = HlsDownloader(_dio);
-  late final PageMediaExtractor _extractor = PageMediaExtractor(_dio);
+  late final PageMediaExtractor _extractor =
+      PageMediaExtractor(_dio, ytdlpExtract: _ytdlpExtract);
   bool _initialized = false;
 
   int _currentTabIndex = 0;
@@ -814,6 +821,21 @@ class AppState extends ChangeNotifier {
     return 'mp4';
   }
 
+  /// Runs the bundled yt-dlp (Python) engine on a page URL and returns
+  /// its JSON info string, or null when unavailable/fails.
+  Future<String?> _ytdlpExtract(String url, String? cookieHeader) async {
+    try {
+      return await _ytdlpChannel
+          .invokeMethod<String>('extract', {
+            'url': url,
+            'cookie': cookieHeader,
+          })
+          .timeout(const Duration(seconds: 90));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Cookie header from the in-app browser session for [url], so page
   /// extraction works on signed-in pages (e.g. Facebook/Instagram).
   Future<String?> _browserCookieHeader(String url) async {
@@ -884,6 +906,7 @@ class AppState extends ChangeNotifier {
     // stream (HLS playlist or MP4) so "download from any site" works without
     // running a separate extractor server.
     var sourceUrl = cleanUrl;
+    String? mergedAudioUrl;
     var resolvedTitle = title;
     if (!direct && !hasBackend) {
       final cookieHeader = await _browserCookieHeader(cleanUrl);
@@ -893,6 +916,7 @@ class AppState extends ChangeNotifier {
       );
       if (extracted == null) return DownloadStartOutcome.needsBrowserOrServer;
       sourceUrl = extracted.url;
+      mergedAudioUrl = extracted.audioUrl;
       if (resolvedTitle.trim().isEmpty && extracted.title != null) {
         resolvedTitle = extracted.title!;
       }
@@ -905,11 +929,13 @@ class AppState extends ChangeNotifier {
     final isHls = _hls.matches(sourceUrl);
     final isDirectResolved = isDirectMediaUrl(sourceUrl) || isImageUrl(sourceUrl);
     final isDash = sourceUrl.toLowerCase().split('?').first.endsWith('.mpd');
-    final ext = isHls
-        ? 'ts'
-        : isDash
-            ? 'mp4'
-            : (isDirectResolved
+    final ext = mergedAudioUrl != null
+        ? 'mp4'
+        : isHls
+            ? 'ts'
+            : isDash
+                ? 'mp4'
+                : (isDirectResolved
             ? _extensionFromUrl(sourceUrl)
             : (chosenFormat.toUpperCase() == 'MP3' ? 'mp3' : 'mp4'));
     final savePath = '${dir.path}/${_safeFileBase(resolvedTitle, id)}_$id.$ext';
@@ -934,7 +960,14 @@ class AppState extends ChangeNotifier {
       createdAt: _nowStamp(),
       isPrivate: isPrivate,
       durationSec: durationSec,
-      source: isDash ? 'dash' : isHls ? 'hls' : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
+      source: mergedAudioUrl != null
+          ? 'merged'
+          : isDash
+              ? 'dash'
+              : isHls
+                  ? 'hls'
+                  : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
+      audioUrl: mergedAudioUrl,
       trimStartSec: trimStartSec,
       trimEndSec: trimEndSec,
       scheduledAtMs: scheduledAtMs,
@@ -1181,6 +1214,132 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> _downloadToFile(
+    String taskId,
+    String url,
+    String savePath,
+    Map<String, String> headers,
+    double startFraction,
+    double span,
+  ) async {
+    final response = await _dio.get<ResponseBody>(
+      url,
+      options: Options(
+        responseType: ResponseType.stream,
+        headers: headers.isEmpty ? null : headers,
+      ),
+    );
+    final total =
+        int.tryParse(
+          response.headers.value(HttpHeaders.contentLengthHeader) ?? '',
+        ) ??
+        0;
+    final file = File(savePath);
+    await file.parent.create(recursive: true);
+    final sink = file.openWrite();
+    var received = 0;
+    var lastNotifyMs = 0;
+    try {
+      await for (final chunk in response.data!.stream) {
+        if (_cancelledIds.contains(taskId)) {
+          throw const _DownloadCancelled();
+        }
+        sink.add(chunk);
+        received += chunk.length;
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        if (nowMs - lastNotifyMs > 250) {
+          lastNotifyMs = nowMs;
+          final frac = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+          _updateTask(
+            taskId,
+            (t) => t.copyWith(
+              status: DownloadStatus.downloading,
+              downloadedBytes: received,
+              progress: startFraction + frac * span,
+            ),
+            persist: false,
+          );
+        }
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+  }
+
+  Future<void> _downloadMergedStream(DownloadTask task) async {
+    _cancelledIds.remove(task.id);
+    final videoTmp = '${task.filePath}.video.mp4';
+    final audioTmp = '${task.filePath}.audio.m4a';
+    try {
+      final cookie = await _browserCookieHeader(task.url);
+      final headers = <String, String>{
+        if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
+      };
+      await _downloadToFile(task.id, task.url, videoTmp, headers, 0.0, 0.7);
+      await _downloadToFile(
+        task.id,
+        task.audioUrl!,
+        audioTmp,
+        headers,
+        0.7,
+        0.3,
+      );
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          status: DownloadStatus.downloading,
+          progress: 0.95,
+        ),
+        persist: false,
+      );
+      final ok = await _converter.mergeAudioVideo(
+        videoTmp,
+        audioTmp,
+        task.filePath,
+      );
+      if (!ok) {
+        throw Exception('Could not merge video and audio. Try another quality.');
+      }
+      final file = File(task.filePath);
+      final actualSize = await file.exists() ? await file.length() : 0;
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          totalBytes: actualSize > 0 ? actualSize : t.totalBytes,
+          downloadedBytes: actualSize > 0 ? actualSize : t.downloadedBytes,
+          progress: 1.0,
+          status: DownloadStatus.completed,
+        ),
+        persist: true,
+      );
+      await _tryTrim(task);
+    } on _DownloadCancelled {
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+        persist: true,
+      );
+    } catch (e) {
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: _shortError(e),
+        ),
+        persist: true,
+      );
+    } finally {
+      _cancelledIds.remove(task.id);
+      for (final p in [videoTmp, audioTmp]) {
+        try {
+          final f = File(p);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
   Future<void> _downloadDashStream(DownloadTask task) async {
     _cancelledIds.remove(task.id);
     try {
@@ -1248,10 +1407,17 @@ class AppState extends ChangeNotifier {
     int lastNotifyMs = 0;
 
     try {
+      final directCookie = await _browserCookieHeader(sourceUrl);
       await _dio.download(
         sourceUrl,
         task.filePath,
         cancelToken: cancelToken,
+        options: Options(
+          headers: {
+            if (directCookie != null && directCookie.isNotEmpty)
+              'Cookie': directCookie,
+          },
+        ),
         onReceiveProgress: (received, total) {
           final nowMs = DateTime.now().millisecondsSinceEpoch;
           if (nowMs - lastNotifyMs < 250 && received != total) return;
@@ -1598,6 +1764,9 @@ class AppState extends ChangeNotifier {
         break;
       case 'dash':
         unawaited(_downloadDashStream(task));
+        break;
+      case 'merged':
+        unawaited(_downloadMergedStream(task));
         break;
       case 'backend':
         unawaited(_downloadViaBackend(task));

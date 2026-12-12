@@ -20,6 +20,8 @@ import android.util.Rational
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -136,6 +138,12 @@ class BootReceiver : BroadcastReceiver() {
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        try {
+            if (!Python.isStarted()) {
+                Python.start(AndroidPlatform(this))
+            }
+        } catch (e: Exception) {
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rjvibe/pip")
             .setMethodCallHandler { call, result ->
@@ -230,6 +238,32 @@ class MainActivity : FlutterActivity() {
                     }
                 } catch (e: Exception) {
                     result.success(false)
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rjvibe/ytdlp")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "extract") {
+                    val url = call.argument<String>("url") ?: ""
+                    val cookie = call.argument<String>("cookie")
+                    Thread {
+                        try {
+                            if (!Python.isStarted()) {
+                                Python.start(AndroidPlatform(this@MainActivity))
+                            }
+                            val py = Python.getInstance()
+                            val module = py.getModule("yt_extract")
+                            val out = module.callAttr("extract", url, cookie)
+                            val json = out.toString()
+                            runOnUiThread { result.success(json) }
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                result.success("{" + "\"error\":\"" + (e.message ?: "python error").replace("\"", "'") + "\"}")
+                            }
+                        }
+                    }.start()
+                } else {
+                    result.notImplemented()
                 }
             }
 

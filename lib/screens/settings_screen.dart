@@ -10,7 +10,7 @@ import '../data/seed_data.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 
-const String appVersion = '1.4.1';
+const String appVersion = '1.5.0';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:android_intent_plus/android_intent_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:system_alert_window/system_alert_window.dart';
 import 'package:video_player/video_player.dart';
@@ -19,6 +20,8 @@ class OverlayPlayerScreen extends StatefulWidget {
 class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
   VideoPlayerController? _controller;
   String _title = '';
+  String _url = '';
+  bool _isLocal = false;
   bool _failed = false;
 
   @override
@@ -44,6 +47,8 @@ class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
         return;
       }
       _title = data['title']?.toString() ?? '';
+      _url = url;
+      _isLocal = isLocal;
 
       final controller = isLocal
           ? VideoPlayerController.file(File(url))
@@ -80,6 +85,34 @@ class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
     _controller?.removeListener(_onTick);
     _controller?.dispose();
     super.dispose();
+  }
+
+  Future<void> _expand() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'rjvibe_overlay_expand',
+        jsonEncode({
+          'url': _url,
+          'title': _title,
+          'isLocal': _isLocal,
+          'pos': _controller?.value.position.inMilliseconds ?? 0,
+        }),
+      );
+    } catch (_) {}
+    await _close();
+    try {
+      await AndroidIntent(
+        componentName: const ComponentName(
+          'com.rjvibe.app',
+          'com.rjvibe.app.MainActivity',
+        ),
+        flags: [
+          Flag.FLAG_ACTIVITY_NEW_TASK,
+          Flag.FLAG_ACTIVITY_SINGLE_TOP,
+        ],
+      ).launch();
+    } catch (_) {}
   }
 
   Future<void> _close() async {
@@ -129,6 +162,19 @@ class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
               const Center(
                 child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 44),
               ),
+            Positioned(
+              top: 4,
+              left: 4,
+              child: IconButton(
+                icon: const Icon(Icons.open_in_full, color: Colors.white, size: 18),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(30, 30),
+                ),
+                onPressed: _expand,
+              ),
+            ),
             Positioned(
               top: 4,
               right: 4,

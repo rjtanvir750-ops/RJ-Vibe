@@ -43,6 +43,25 @@ jobs:
               s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
           open(p, 'w').write(s)
           PYEOF
+          python3 - <<'PYEOF2'
+          import re
+          # settings.gradle.kts: declare chaquopy plugin version
+          sp = 'android/settings.gradle.kts'
+          st = open(sp).read()
+          if 'chaquo' not in st:
+              st = st.replace('plugins {', 'plugins {\n    id("com.chaquo.python") version "17.0.1" apply false', 1)
+              open(sp, 'w').write(st)
+          # app build.gradle.kts: apply plugin, arm64 only, chaquo config
+          ap = 'android/app/build.gradle.kts'
+          at = open(ap).read()
+          if 'com.chaquo.python")' not in at.split('id("dev.flutter.flutter-gradle-plugin")')[0]:
+              at = at.replace('plugins {', 'plugins {\n    id("com.chaquo.python")', 1)
+          if 'abiFilters' not in at:
+              at = at.replace('minSdk = 24', 'minSdk = 24\n        ndk { abiFilters.add("arm64-v8a") }', 1)
+          if 'chaquo {' not in at:
+              at += '\nchaquo {\n    python {\n        version = "3.12"\n        pip {\n            install("yt-dlp")\n        }\n    }\n}\n'
+          open(ap, 'w').write(at)
+          PYEOF2
 
       - name: Install dependencies
         run: flutter pub get
@@ -58,6 +77,6 @@ jobs:
       - name: Upload RJ Vibe APK
         uses: actions/upload-artifact@v4
         with:
-          name: RJ-Vibe-v1.4.1-APK
+          name: RJ-Vibe-v1.5.0-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30

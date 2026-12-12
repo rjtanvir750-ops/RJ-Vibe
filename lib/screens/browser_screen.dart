@@ -14,6 +14,8 @@ class _BrowserTab {
   String url = '';
   String title = 'RJ Vibe Browser';
   bool incognito;
+  WebViewController? controller;
+  bool loadedOnce = false;
   _BrowserTab({this.incognito = false});
 }
 
@@ -26,7 +28,6 @@ class BrowserScreen extends StatefulWidget {
 
 class _BrowserScreenState extends State<BrowserScreen> {
   final TextEditingController _addressController = TextEditingController();
-  WebViewController? _webController;
 
   bool _isWebViewOpen = false;
   bool _desktopMode = false;
@@ -62,53 +63,72 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _mediaImages = const [];
       _isWebViewOpen = t.url.isNotEmpty;
     });
-    if (t.url.isNotEmpty) {
-      _ensureWebController().loadRequest(Uri.parse(t.url));
+    if (t.url.isNotEmpty && !t.loadedOnce) {
+      t.loadedOnce = true;
+      _controllerForTab(t).loadRequest(Uri.parse(t.url));
     }
   }
 
-  WebViewController _ensureWebController() {
-    if (_webController != null) return _webController!;
-    final controller = WebViewController()
+  WebViewController _ensureWebController() => _controllerForTab(_tab);
+
+  /// Each tab owns a live WebViewController so switching tabs preserves
+  /// page state (scroll, JS, back stack) instead of reloading.
+  WebViewController _controllerForTab(_BrowserTab tab) {
+    final existing = tab.controller;
+    if (existing != null) return existing;
+    late final WebViewController controller;
+    controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF131317))
       ..setNavigationDelegate(
         NavigationDelegate(
           onProgress: (progress) {
-            if (mounted) setState(() => _loadingProgress = progress);
+            if (mounted && identical(_tab, tab)) {
+              setState(() => _loadingProgress = progress);
+            }
           },
           onPageStarted: (url) {
-            if (!mounted) return;
+            tab.url = url;
+            if (!mounted || !identical(_tab, tab)) return;
             setState(() {
               _currentUrl = url;
               _addressController.text = url;
               _detectedMediaUrl = isDirectMediaUrl(url) ? url : null;
               _mediaCandidates = [];
+              _mediaImages = const [];
             });
           },
           onPageFinished: (url) async {
-            final title = await _webController?.getTitle() ?? url;
+            final title = await controller.getTitle() ?? url;
+            tab.url = url;
+            tab.title = title;
             if (!mounted) return;
-            if (!_incognito) _attachedState?.recordHistory(url, title);
+            if (!tab.incognito) _attachedState?.recordHistory(url, title);
+            if (!identical(_tab, tab)) return;
             setState(() {
               _currentUrl = url;
               _currentTitle = title;
               _addressController.text = url;
             });
-            _tab.url = url;
-            _tab.title = title;
             _scanForVideoSources();
           },
           onNavigationRequest: (request) {
             final state = _attachedState;
             if (state != null && state.shouldBlockUrl(request.url)) {
-              showAppSnackBar(context, request.url.contains('porn') || request.url.contains('xxx')
-                  ? 'Blocked by Safe content filter'
-                  : 'Blocked by AdBlock shield');
+              if (mounted) {
+                showAppSnackBar(
+                  context,
+                  request.url.contains('porn') || request.url.contains('xxx')
+                      ? 'Blocked by Safe content filter'
+                      : 'Blocked by AdBlock shield',
+                );
+              }
               return NavigationDecision.prevent;
             }
-            if (isDirectMediaUrl(request.url)) {
-              if (mounted) setState(() => _detectedMediaUrl = request.url);
+            if (isDirectMediaUrl(request.url) &&
+                identical(_tab, tab) &&
+                mounted) {
+              setState(() => _detectedMediaUrl = request.url);
             }
             return NavigationDecision.navigate;
           },
@@ -119,8 +139,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
     if (platform is AndroidWebViewController) {
       platform.setMediaPlaybackRequiresUserGesture(false);
     }
-
-    _webController = controller;
+    if (_desktopMode) {
+      controller.setUserAgent(
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      );
+    }
+    tab.controller = controller;
     return controller;
   }
 
@@ -157,7 +181,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   Future<void> _scanForVideoSources() async {
-    final wc = _webController;
+    final wc = _tab.controller;
     if (wc == null) return;
 
     const script = '''
@@ -237,21 +261,27 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _detectedMediaUrl = isDirectMediaUrl(targetUrl) ? targetUrl : null;
       _mediaCandidates = [];
     });
+    _tab.loadedOnce = true;
     wc.loadRequest(Uri.parse(targetUrl));
   }
 
   Future<void> _toggleDesktopMode() async {
     setState(() => _desktopMode = !_desktopMode);
-    final wc = _webController;
-    if (wc == null) return;
-    await wc.setUserAgent(
-      _desktopMode
-          ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
-          : null,
-    );
-    if (_isWebViewOpen) {
-      await wc.reload();
+    final ua = _desktopMode
+        ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+        : null;
+    for (final t in _tabs) {
+      await t.controller?.setUserAgent(ua);
     }
+    if (_isWebViewOpen) {
+      await _tab.controller?.reload();
+    }
+  }
+
+  void _goHomeTab() {
+    _tab.url = '';
+    _tab.title = 'RJ Vibe Browser';
+    _applyTab();
   }
 
   void _newTab({bool incognito = false}) {
@@ -408,9 +438,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   Future<void> _clearCache() async {
-    final wc = _webController;
-    await wc?.clearCache();
-    await wc?.clearLocalStorage();
+    for (final t in _tabs) {
+      await t.controller?.clearCache();
+      await t.controller?.clearLocalStorage();
+    }
     await WebViewCookieManager().clearCookies();
     if (mounted) showAppSnackBar(context, 'Browser cache & cookies cleared');
   }
@@ -663,7 +694,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final wc = _ensureWebController();
     return Column(
       children: [
-        Expanded(child: WebViewWidget(controller: wc)),
+        Expanded(
+          child: Stack(
+            children: [
+              for (var i = 0; i < _tabs.length; i++)
+                Offstage(
+                  offstage: i != _activeTab,
+                  child: WebViewWidget(controller: _controllerForTab(_tabs[i])),
+                ),
+            ],
+          ),
+        ),
         Container(
           color: const Color(0xFF1A1A20),
           padding: const EdgeInsets.only(bottom: 84, top: 4),
@@ -690,7 +731,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ),
               IconButton(
                 icon: const Icon(Icons.home_outlined),
-                onPressed: _newTab,
+                onPressed: _goHomeTab,
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),

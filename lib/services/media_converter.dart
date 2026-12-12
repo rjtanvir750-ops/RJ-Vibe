@@ -74,6 +74,34 @@ class MediaConverter {
     }
   }
 
+  /// Muxes separate video+audio files into one MP4 (stream copy).
+  Future<bool> mergeAudioVideo(
+    String videoPath,
+    String audioPath,
+    String outPath,
+  ) async {
+    try {
+      final session = await FFmpegKit.executeWithArguments([
+        '-y',
+        '-i',
+        videoPath,
+        '-i',
+        audioPath,
+        '-c',
+        'copy',
+        '-movflags',
+        '+faststart',
+        outPath,
+      ]);
+      final state = await session.getState();
+      if (state.name != 'completed') return false;
+      final out = File(outPath);
+      return await out.exists() && await out.length() > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Trims [inputPath] from [startSec] to [endSec] by stream copy and
   /// replaces the original file with the trimmed result (same path).
   /// Returns the path on success, null on failure (original untouched

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/app_models.dart';
 import 'widgets/download_sheet.dart';
@@ -46,7 +48,7 @@ class RJVibeApp extends StatefulWidget {
   State<RJVibeApp> createState() => _RJVibeAppState();
 }
 
-class _RJVibeAppState extends State<RJVibeApp> {
+class _RJVibeAppState extends State<RJVibeApp> with WidgetsBindingObserver {
   final AppState _appState = AppState();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   StreamSubscription<List<SharedMediaFile>>? _shareSub;
@@ -54,7 +56,45 @@ class _RJVibeAppState extends State<RJVibeApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initShareHandling();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 900), _checkOverlayExpand);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.resumed) {
+      _checkOverlayExpand();
+    }
+  }
+
+  /// When the floating overlay player expands, it leaves a pending
+  /// request here; on resume we open that video in the full player.
+  Future<void> _checkOverlayExpand() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('rjvibe_overlay_expand');
+      if (raw == null || raw.isEmpty) return;
+      await prefs.remove('rjvibe_overlay_expand');
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final url = data['url']?.toString() ?? '';
+      if (url.isEmpty) return;
+      final pos = (data['pos'] as num?)?.toInt() ?? 0;
+      if (pos > 0) _appState.savePlaybackPosition(url, pos);
+      await Future.delayed(const Duration(milliseconds: 300));
+      final ctx = _navigatorKey.currentContext;
+      if (ctx == null || !mounted) return;
+      Navigator.of(ctx).pushNamed(
+        '/player',
+        arguments: PlayerRouteArgs(
+          title: data['title']?.toString() ?? '',
+          url: url,
+          isLocalFile: data['isLocal'] == true,
+        ),
+      );
+    } catch (_) {}
   }
 
   void _initShareHandling() {
@@ -108,6 +148,7 @@ class _RJVibeAppState extends State<RJVibeApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _shareSub?.cancel();
     _appState.dispose();
     super.dispose();
