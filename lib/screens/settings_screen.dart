@@ -116,18 +116,21 @@ class SettingsScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white10),
             ),
-            child: ListTile(
-              leading: const Icon(Icons.school_outlined, color: Color(0xFFC084FC)),
-              title: Text(
-                state.tr('How to download', 'কীভাবে ডাউনলোড করবেন'),
-                style: const TextStyle(fontWeight: FontWeight.bold),
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                leading: const Icon(Icons.school_outlined, color: Color(0xFFC084FC)),
+                title: Text(
+                  state.tr('How to download', 'কীভাবে ডাউনলোড করবেন'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  state.tr('3-step guide for social apps & sites', 'সোশ্যাল অ্যাপ ও সাইটের জন্য ৩ ধাপের গাইড'),
+                  style: const TextStyle(fontSize: 12, color: Colors.white70),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pushNamed(context, '/how-to-download'),
               ),
-              subtitle: Text(
-                state.tr('3-step guide for social apps & sites', 'সোশ্যাল অ্যাপ ও সাইটের জন্য ৩ ধাপের গাইড'),
-                style: const TextStyle(fontSize: 12, color: Colors.white70),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pushNamed(context, '/how-to-download'),
             ),
           ),
 
@@ -155,7 +158,7 @@ class SettingsScreen extends StatelessWidget {
             Icons.play_circle_outline,
             const Color(0xFF8B5CF6),
             state.tr('Player', 'প্লেয়ার'),
-            state.tr('Resume, gestures, background & PIP', 'রিজিউম, জেসচার, ব্যাকগ্রাউন্ড ও PIP'),
+            state.tr('Resume, gestures, background & screen', 'রিজিউম, জেসচার, ব্যাকগ্রাউন্ড ও স্ক্রিন'),
             onTap: () => Navigator.pushNamed(context, '/player-settings'),
           ),
           _settingTile(
@@ -356,12 +359,13 @@ class SettingsScreen extends StatelessWidget {
     VoidCallback? onTap,
     Widget? trailing,
   }) {
-    return Container(
+    return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F1F24),
+      color: const Color(0xFF1F1F24),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white10),
+        side: const BorderSide(color: Colors.white10),
       ),
       child: ListTile(
         leading: Container(
@@ -386,12 +390,13 @@ class SettingsScreen extends StatelessWidget {
     bool value,
     ValueChanged<bool> onChanged,
   ) {
-    return Container(
+    return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F1F24),
+      color: const Color(0xFF1F1F24),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white10),
+        side: const BorderSide(color: Colors.white10),
       ),
       child: SwitchListTile(
         value: value,

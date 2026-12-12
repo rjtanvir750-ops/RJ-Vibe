@@ -133,9 +133,15 @@ class PlayerSettingsScreen extends StatelessWidget {
             activeColor: const Color(0xFFEF4444),
           ),
           SwitchListTile(
-            value: state.pipMode,
-            onChanged: (v) => state.updatePlayerSettings(pip: v),
-            title: Text(state.tr('Picture-in-Picture', 'পিকচার-ইন-পিকচার')),
+            value: state.keepScreenOn,
+            onChanged: (v) => state.updatePlayerSettings(keepAwake: v),
+            title: Text(state.tr('Keep screen on while playing', 'চালানোর সময় স্ক্রিন জাগিয়ে রাখুন')),
+            activeColor: const Color(0xFFEF4444),
+          ),
+          SwitchListTile(
+            value: state.loopPlayback,
+            onChanged: (v) => state.updatePlayerSettings(loop: v),
+            title: Text(state.tr('Loop video', 'ভিডিও লুপ করুন')),
             activeColor: const Color(0xFFEF4444),
           ),
           SwitchListTile(
