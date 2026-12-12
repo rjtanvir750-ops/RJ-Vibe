@@ -60,6 +60,8 @@ jobs:
               at = at.replace('minSdk = 24', 'minSdk = 24\n        ndk { abiFilters.add("arm64-v8a") }', 1)
           if 'chaquo {' not in at:
               at += '\nchaquo {\n    python {\n        version = "3.12"\n        pip {\n            install("yt-dlp")\n        }\n    }\n}\n'
+          if 'buildscript {' not in at:
+              at = 'buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath("com.android.tools.build:gradle:8.11.2")\n        classpath("com.chaquo.python:gradle:16.1.0")\n    }\n}\n\n' + at
           open(ap, 'w').write(at)
           PYEOF2
           sed -i 's/^#\{0,1\}android.newDsl=.*/android.newDsl=false/' android/gradle.properties; echo "android.newDsl=false" >> android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_BEGIN"; cat android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_END"; sed -n '1,20p' android/app/build.gradle.kts
