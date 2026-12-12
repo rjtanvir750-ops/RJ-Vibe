@@ -74,7 +74,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     if (_didInit) return;
     _didInit = true;
     _isYoutube = extractYouTubeId(widget.url) != null;
-    _isDirect = isDirectMediaUrl(widget.url);
+    _isDirect = isDirectMediaUrl(widget.url) || isImageUrl(widget.url);
     _directExt = _extensionOf(widget.url);
     final state = AppStateScope.of(context);
     if (widget.durationSec > 0) _trimEnd = widget.durationSec.toDouble();
@@ -148,7 +148,34 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     }
   }
 
-  Future<void> _start() async {
+  Future<void> _pickSchedule() async {
+    final state = _state;
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
+    );
+    if (time == null || !mounted) return;
+    final when = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!when.isAfter(DateTime.now())) {
+      showAppSnackBar(
+        context,
+        state.tr('Pick a future time.', 'ভবিষ্যতের সময় বাছাই করুন।'),
+        isError: true,
+      );
+      return;
+    }
+    _start(scheduledAtMs: when.millisecondsSinceEpoch);
+  }
+
+  Future<void> _start({int scheduledAtMs = 0}) async {
     if (_started) return;
     _started = true;
 
@@ -180,6 +207,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
         hls: choice.isHls,
         trimStartSec: trimStart,
         trimEndSec: trimEnd,
+        scheduledAtMs: scheduledAtMs,
       );
     } else {
       outcome = await state.startDownload(
@@ -192,6 +220,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
         isPrivate: _saveToVault,
         trimStartSec: trimStart,
         trimEndSec: trimEnd,
+        scheduledAtMs: scheduledAtMs,
       );
     }
 
@@ -200,7 +229,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
       state.setTab(1);
       showAppSnackBar(
         context,
-        state.tr('Download started — see the Downloads tab.', 'ডাউনলোড শুরু হয়েছে — Downloads ট্যাবে দেখুন।'),
+        scheduledAtMs > 0
+            ? state.tr('Download scheduled — it will start automatically.', 'ডাউনলোড শিডিউল হয়েছে — অটোমেটিক শুরু হবে।')
+            : state.tr('Download started — see the Downloads tab.', 'ডাউনলোড শুরু হয়েছে — Downloads ট্যাবে দেখুন।'),
       );
       Navigator.pop(context);
     } else if (outcome == DownloadStartOutcome.alreadyActive) {
@@ -519,35 +550,57 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFEF4444), Color(0xFFFB923C)],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: (_isYoutube && (_loading || _selected == null)) ? null : _start,
-                    child: Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.download_rounded, color: Colors.white),
-                          const SizedBox(width: 8),
-                          Text(
-                            state.tr('Download', 'ডাউনলোড'),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 52,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFEF4444), Color(0xFFFB923C)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: (_isYoutube && (_loading || _selected == null)) ? null : _start,
+                          child: Center(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.download_rounded, color: Colors.white),
+                                const SizedBox(width: 8),
+                                Text(
+                                  state.tr('Download', 'ডাউনলোড'),
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Tooltip(
+                    message: state.tr('Download later', 'পরে ডাউনলোড করুন'),
+                    child: GestureDetector(
+                      onTap: _pickSchedule,
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF26262E),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white10),
+                        ),
+                        child: const Icon(Icons.schedule_rounded, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

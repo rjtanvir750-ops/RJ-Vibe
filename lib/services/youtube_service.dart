@@ -274,6 +274,7 @@ class YoutubeService {
     required void Function(int received, int total) onProgress,
     required bool Function() isCancelled,
     bool hls = false,
+    int bytesPerSecond = 0,
   }) async {
     final manifest = await _client.videos.streams.getManifest(urlOrId);
     final info = _pickStream(manifest, tag, hls);
@@ -284,6 +285,7 @@ class YoutubeService {
     final sink = file.openWrite();
     var received = 0;
     var cancelled = false;
+    final stopwatch = Stopwatch()..start();
     try {
       await for (final chunk in _client.videos.streams.get(info)) {
         if (isCancelled()) {
@@ -293,6 +295,17 @@ class YoutubeService {
         sink.add(chunk);
         received += chunk.length;
         onProgress(received, total);
+        if (bytesPerSecond > 0) {
+          final expectedMs = (received * 1000) ~/ bytesPerSecond;
+          final elapsedMs = stopwatch.elapsedMilliseconds;
+          if (expectedMs > elapsedMs) {
+            await Future.delayed(Duration(milliseconds: expectedMs - elapsedMs));
+            if (isCancelled()) {
+              cancelled = true;
+              break;
+            }
+          }
+        }
       }
     } finally {
       await sink.flush();

@@ -65,6 +65,7 @@ class AppState extends ChangeNotifier {
   static const _kPreferredCodec = 'rjv_pref_codec';
   static const _kAutoSelectFormat = 'rjv_auto_select_format';
   static const _kMaxDownloads = 'rjv_max_downloads';
+  static const _kSpeedLimit = 'rjv_speed_limit';
   static const _kVaultSites = 'rjv_vault_sites';
   static const _kCustomShortcuts = 'rjv_custom_shortcuts';
 
@@ -81,6 +82,7 @@ class AppState extends ChangeNotifier {
     ),
   );
   final Map<String, CancelToken> _cancelTokens = {};
+  Timer? _scheduleTimer;
   final Set<String> _cancelledIds = {};
   final YoutubeService _youtube = YoutubeService();
   final MediaConverter _converter = MediaConverter();
@@ -102,6 +104,7 @@ class AppState extends ChangeNotifier {
   String preferredCodec = 'Default';
   bool autoSelectFormat = true;
   int maxConcurrentDownloads = 3;
+  int downloadSpeedLimitBps = 0;
   bool downloadViaMobileData = true;
   String backendServerUrl = '';
 
@@ -227,6 +230,7 @@ class AppState extends ChangeNotifier {
     preferredCodec = _prefs?.getString(_kPreferredCodec) ?? 'Default';
     autoSelectFormat = _prefs?.getBool(_kAutoSelectFormat) ?? true;
     maxConcurrentDownloads = _prefs?.getInt(_kMaxDownloads) ?? 3;
+    downloadSpeedLimitBps = _prefs?.getInt(_kSpeedLimit) ?? 0;
     preferredFormat = _prefs?.getString(_kPreferredFormat) ?? 'MP4';
     downloadViaMobileData = _prefs?.getBool(_kMobileData) ?? true;
     backendServerUrl = _prefs?.getString(_kBackendUrl) ?? '';
@@ -291,6 +295,9 @@ class AppState extends ChangeNotifier {
 
     _initialized = true;
     await _initNotifications();
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      _scheduleTimer = Timer.periodic(const Duration(seconds: 30), (_) => _pumpQueue());
+    }
     notifyListeners();
   }
 
@@ -349,6 +356,7 @@ class AppState extends ChangeNotifier {
     String? codec,
     bool? autoSelect,
     int? maxTasks,
+    int? speedLimitBps,
   }) {
     if (quality != null) {
       preferredQuality = quality;
@@ -378,6 +386,10 @@ class AppState extends ChangeNotifier {
       maxConcurrentDownloads = maxTasks.clamp(1, 6);
       _prefs?.setInt(_kMaxDownloads, maxConcurrentDownloads);
       _pumpQueue();
+    }
+    if (speedLimitBps != null) {
+      downloadSpeedLimitBps = speedLimitBps;
+      _prefs?.setInt(_kSpeedLimit, speedLimitBps);
     }
     notifyListeners();
   }
@@ -808,6 +820,7 @@ class AppState extends ChangeNotifier {
     bool isPrivate = false,
     int trimStartSec = 0,
     int trimEndSec = 0,
+    int scheduledAtMs = 0,
   }) async {
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return DownloadStartOutcome.needsBrowserOrServer;
@@ -818,7 +831,7 @@ class AppState extends ChangeNotifier {
     if (alreadyRunning) return DownloadStartOutcome.alreadyActive;
 
     final hasBackend = backendServerUrl.isNotEmpty;
-    final direct = isDirectMediaUrl(cleanUrl);
+    final direct = isDirectMediaUrl(cleanUrl) || isImageUrl(cleanUrl);
     final ytId = extractYouTubeId(cleanUrl);
 
     if (ytId != null) {
@@ -840,6 +853,7 @@ class AppState extends ChangeNotifier {
           hls: chosen.isHls,
           trimStartSec: trimStartSec,
           trimEndSec: trimEndSec,
+          scheduledAtMs: scheduledAtMs,
         );
       } catch (_) {
         return DownloadStartOutcome.needsBrowserOrServer;
@@ -869,7 +883,7 @@ class AppState extends ChangeNotifier {
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final dir = await downloadsDirectory();
     final isHls = _hls.matches(sourceUrl);
-    final isDirectResolved = isDirectMediaUrl(sourceUrl);
+    final isDirectResolved = isDirectMediaUrl(sourceUrl) || isImageUrl(sourceUrl);
     final ext = isHls
         ? 'ts'
         : (isDirectResolved
@@ -877,10 +891,11 @@ class AppState extends ChangeNotifier {
             : (chosenFormat.toUpperCase() == 'MP3' ? 'mp3' : 'mp4'));
     final savePath = '${dir.path}/${_safeFileBase(resolvedTitle, id)}_$id.$ext';
 
-    final overLimit = downloads
-            .where((d) => d.status == DownloadStatus.downloading)
-            .length >=
-        maxConcurrentDownloads;
+    final scheduledFuture =
+        scheduledAtMs > DateTime.now().millisecondsSinceEpoch;
+    final overLimit = scheduledFuture ||
+        downloads.where((d) => d.status == DownloadStatus.downloading).length >=
+            maxConcurrentDownloads;
     final task = DownloadTask(
       id: id,
       title: resolvedTitle.isEmpty ? 'Media_$id' : resolvedTitle,
@@ -899,6 +914,7 @@ class AppState extends ChangeNotifier {
       source: isHls ? 'hls' : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
       trimStartSec: trimStartSec,
       trimEndSec: trimEndSec,
+      scheduledAtMs: scheduledAtMs,
     );
 
     downloads.insert(0, task);
@@ -922,6 +938,7 @@ class AppState extends ChangeNotifier {
     bool hls = false,
     int trimStartSec = 0,
     int trimEndSec = 0,
+    int scheduledAtMs = 0,
   }) async {
     final cleanUrl = url.trim();
     final alreadyRunning = downloads.any(
@@ -933,10 +950,11 @@ class AppState extends ChangeNotifier {
     final dir = await downloadsDirectory();
     final savePath = '${dir.path}/${_safeFileBase(title, id)}_$id.$formatExt';
 
-    final overLimit = downloads
-            .where((d) => d.status == DownloadStatus.downloading)
-            .length >=
-        maxConcurrentDownloads;
+    final scheduledFuture =
+        scheduledAtMs > DateTime.now().millisecondsSinceEpoch;
+    final overLimit = scheduledFuture ||
+        downloads.where((d) => d.status == DownloadStatus.downloading).length >=
+            maxConcurrentDownloads;
     final task = DownloadTask(
       id: id,
       title: title.isEmpty ? 'YouTube_$id' : title,
@@ -956,6 +974,7 @@ class AppState extends ChangeNotifier {
       source: hls ? 'youtube_hls' : 'youtube',
       trimStartSec: trimStartSec,
       trimEndSec: trimEndSec,
+      scheduledAtMs: scheduledAtMs,
     );
 
     downloads.insert(0, task);
@@ -976,6 +995,7 @@ class AppState extends ChangeNotifier {
         path: task.filePath,
         isCancelled: () => _cancelledIds.contains(task.id),
         hls: task.source == 'youtube_hls',
+        bytesPerSecond: downloadSpeedLimitBps,
         onProgress: (received, total) {
           final nowMs = DateTime.now().millisecondsSinceEpoch;
           if (nowMs - lastNotifyMs < 300 && received < total) return;
@@ -1081,6 +1101,7 @@ class AppState extends ChangeNotifier {
         url: task.url,
         savePath: task.filePath,
         isCancelled: () => _cancelledIds.contains(task.id),
+        bytesPerSecond: downloadSpeedLimitBps,
         onProgress: (received, total) {
           final nowMs = DateTime.now().millisecondsSinceEpoch;
           if (nowMs - lastNotifyMs < 300 && received < total) return;
@@ -1433,9 +1454,11 @@ class AppState extends ChangeNotifier {
         .where((d) => d.status == DownloadStatus.downloading)
         .length;
     while (running() < maxConcurrentDownloads) {
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
       DownloadTask? next;
       for (final t in downloads) {
-        if (t.status == DownloadStatus.queued) {
+        if (t.status == DownloadStatus.queued &&
+            (t.scheduledAtMs == 0 || t.scheduledAtMs <= nowMs)) {
           next = t;
           break;
         }
@@ -1486,6 +1509,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _scheduleTimer?.cancel();
     _youtube.dispose();
     super.dispose();
   }

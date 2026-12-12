@@ -315,6 +315,36 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
                 (v) => state.updateDownloadSettings(maxTasks: int.tryParse(v) ?? 3),
               ),
             ),
+            _valueRow(
+              icon: Icons.speed_outlined,
+              iconBg: const Color(0xFF4A2E10),
+              title: state.tr('Download speed limit', 'ডাউনলোড স্পিড লিমিট'),
+              subtitle: state.tr('Applies to YouTube & stream downloads', 'YouTube ও স্ট্রিম ডাউনলোডে প্রযোজ্য'),
+              value: state.downloadSpeedLimitBps == 0
+                  ? state.tr('Unlimited', 'আনলিমিটেড')
+                  : state.downloadSpeedLimitBps < 1048576
+                      ? '${(state.downloadSpeedLimitBps / 1024).round()} KB/s'
+                      : '${(state.downloadSpeedLimitBps / 1048576).toStringAsFixed(state.downloadSpeedLimitBps % 1048576 == 0 ? 0 : 1)} MB/s',
+              onTap: () {
+                const labels = ['Unlimited', '512 KB/s', '1 MB/s', '2 MB/s', '5 MB/s'];
+                const values = [0, 524288, 1048576, 2097152, 5242880];
+                final currentLabel = state.downloadSpeedLimitBps == 0
+                    ? 'Unlimited'
+                    : state.downloadSpeedLimitBps < 1048576
+                        ? '512 KB/s'
+                        : '${(state.downloadSpeedLimitBps / 1048576).round()} MB/s';
+                _pickOne(
+                  context,
+                  state,
+                  state.tr('Download speed limit', 'ডাউনলোড স্পিড লিমিট'),
+                  labels,
+                  labels.contains(currentLabel) ? currentLabel : 'Unlimited',
+                  (v) => state.updateDownloadSettings(
+                    speedLimitBps: values[labels.indexOf(v)],
+                  ),
+                );
+              },
+            ),
             _switchRow(
               icon: Icons.signal_cellular_alt,
               iconBg: const Color(0xFF4A1626),

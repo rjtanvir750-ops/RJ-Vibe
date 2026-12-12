@@ -20,6 +20,7 @@ class HlsDownloader {
     required String savePath,
     required void Function(int received, int total) onProgress,
     required bool Function() isCancelled,
+    int bytesPerSecond = 0,
   }) async {
     final baseUri = Uri.parse(url);
     var playlist = await _fetchPlaylist(baseUri);
@@ -73,6 +74,7 @@ class HlsDownloader {
     var index = 0;
     var cancelled = false;
 
+    final stopwatch = Stopwatch()..start();
     try {
       for (final initUrl in initSegments) {
         final bytes = await _fetchBytes(initUrl);
@@ -93,6 +95,13 @@ class HlsDownloader {
         final fraction = totalDuration > 0 ? (downloadedDuration / totalDuration).clamp(0.0, 1.0) : 0.0;
         final estimate = fraction > 0.02 ? (received / fraction).round() : 0;
         onProgress(received, estimate);
+        if (bytesPerSecond > 0) {
+          final expectedMs = (received * 1000) ~/ bytesPerSecond;
+          final elapsedMs = stopwatch.elapsedMilliseconds;
+          if (expectedMs > elapsedMs) {
+            await Future.delayed(Duration(milliseconds: expectedMs - elapsedMs));
+          }
+        }
       }
     } finally {
       await sink.flush();

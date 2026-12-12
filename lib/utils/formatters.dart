@@ -36,6 +36,16 @@ bool isDirectMediaUrl(String url) {
       lower.endsWith('.wav');
 }
 
+bool isImageUrl(String url) {
+  final lower = url.toLowerCase().split('?').first;
+  return lower.endsWith('.jpg') ||
+      lower.endsWith('.jpeg') ||
+      lower.endsWith('.png') ||
+      lower.endsWith('.gif') ||
+      lower.endsWith('.webp') ||
+      lower.endsWith('.bmp');
+}
+
 String? extractYouTubeId(String url) {
   final uri = Uri.tryParse(url);
   if (uri == null) return null;

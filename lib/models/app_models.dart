@@ -68,6 +68,7 @@ class DownloadTask {
   final String source;
   final int trimStartSec;
   final int trimEndSec;
+  final int scheduledAtMs;
 
   const DownloadTask({
     required this.id,
@@ -88,6 +89,7 @@ class DownloadTask {
     this.streamTag = 0,
     this.trimStartSec = 0,
     this.trimEndSec = 0,
+    this.scheduledAtMs = 0,
     this.source = 'direct',
   });
 
@@ -97,6 +99,7 @@ class DownloadTask {
     int? durationSec,
     int? trimStartSec,
     int? trimEndSec,
+    int? scheduledAtMs,
     int? totalBytes,
     int? downloadedBytes,
     double? progress,
@@ -122,6 +125,7 @@ class DownloadTask {
       durationSec: durationSec ?? this.durationSec,
       trimStartSec: trimStartSec ?? this.trimStartSec,
       trimEndSec: trimEndSec ?? this.trimEndSec,
+      scheduledAtMs: scheduledAtMs ?? this.scheduledAtMs,
       errorMessage: errorMessage,
       streamTag: streamTag ?? this.streamTag,
       source: source,
@@ -148,6 +152,7 @@ class DownloadTask {
         'source': source,
         'trimStartSec': trimStartSec,
         'trimEndSec': trimEndSec,
+        'scheduledAtMs': scheduledAtMs,
       };
 
   factory DownloadTask.fromJson(Map<String, dynamic> json) {
@@ -176,6 +181,7 @@ class DownloadTask {
       source: json['source'] as String? ?? 'direct',
       trimStartSec: (json['trimStartSec'] as num?)?.toInt() ?? 0,
       trimEndSec: (json['trimEndSec'] as num?)?.toInt() ?? 0,
+      scheduledAtMs: (json['scheduledAtMs'] as num?)?.toInt() ?? 0,
     );
   }
 }

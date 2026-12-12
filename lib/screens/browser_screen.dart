@@ -28,6 +28,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   String _currentUrl = '';
   String _currentTitle = 'RJ Vibe Browser';
   String? _detectedMediaUrl;
+  List<String> _mediaImages = [];
   List<String> _mediaCandidates = [];
   AppState? _attachedState;
 
@@ -126,17 +127,20 @@ class _BrowserScreenState extends State<BrowserScreen> {
 (function(){
   var urls = [];
   function push(u){ if(!u) return; if(u.indexOf('blob:')===0 || u.indexOf('data:')===0) return; if(urls.indexOf(u)<0) urls.push(u); }
+  var imgs = [];
+  function pushImg(u){ if(!u) return; if(u.indexOf('data:')===0) return; if(imgs.indexOf(u)<0) imgs.push(u); }
   document.querySelectorAll('video').forEach(function(v){
     try { v.setAttribute('playsinline',''); v.setAttribute('autoplay',''); if(v.paused) { v.play().catch(function(){}); } } catch(e){}
     push(v.currentSrc); push(v.src);
   });
   document.querySelectorAll('video source').forEach(function(s){ push(s.src); });
+  document.querySelectorAll('img').forEach(function(im){ try{ pushImg(im.currentSrc || im.src); }catch(e){} });
   try {
     performance.getEntriesByType('resource').forEach(function(r){
       if(/\\.(mp4|m3u8|mpd|webm|m4a|mp3)(\\?|#|\$)/i.test(r.name) || r.name.indexOf('video.twimg.com')>=0) push(r.name);
     });
   } catch(e){}
-  return JSON.stringify(urls.slice(0, 12));
+  return JSON.stringify({v: urls.slice(0, 12), i: imgs.slice(0, 12)});
 })()
 ''';
 
@@ -148,19 +152,27 @@ class _BrowserScreenState extends State<BrowserScreen> {
         text = text.replaceAll(r'\"', '"');
       }
       final decoded = jsonDecode(text);
-      if (decoded is List) {
-        final urls = decoded.map((e) => e.toString()).where((e) => e.startsWith('http')).toList();
-        if (!mounted) return;
-        setState(() {
-          _mediaCandidates = urls;
-          if (urls.isNotEmpty) {
-            _detectedMediaUrl = urls.firstWhere(
-              (u) => u.toLowerCase().contains('.m3u8') || u.toLowerCase().contains('.mp4'),
-              orElse: () => urls.first,
-            );
-          }
-        });
+      List<dynamic> urls = [];
+      List<dynamic> imgs = [];
+      if (decoded is Map) {
+        urls = (decoded['v'] as List?) ?? [];
+        imgs = (decoded['i'] as List?) ?? [];
+      } else if (decoded is List) {
+        urls = decoded;
       }
+      final videoUrls = urls.map((e) => e.toString()).where((e) => e.startsWith('http')).toList();
+      final imageUrls = imgs.map((e) => e.toString()).where((e) => e.startsWith('http')).toList();
+      if (!mounted) return;
+      setState(() {
+        _mediaCandidates = videoUrls;
+        _mediaImages = imageUrls;
+        if (videoUrls.isNotEmpty) {
+          _detectedMediaUrl = videoUrls.firstWhere(
+            (u) => u.toLowerCase().contains('.m3u8') || u.toLowerCase().contains('.mp4'),
+            orElse: () => videoUrls.first,
+          );
+        }
+      });
     } catch (_) {}
   }
 
@@ -210,6 +222,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _currentUrl = '';
       _currentTitle = 'RJ Vibe Browser';
       _detectedMediaUrl = null;
+      _mediaImages = const [];
       _mediaCandidates = [];
       _addressController.clear();
     });
@@ -230,7 +243,62 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return _currentUrl;
   }
 
+  Future<void> _showImagePicker(BuildContext context, AppState state) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1F1F24),
+        title: Text(state.tr('Download image', 'ছবি ডাউনলোড করুন')),
+        content: SizedBox(
+          width: 420,
+          height: 330,
+          child: GridView.builder(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 6,
+              mainAxisSpacing: 6,
+            ),
+            itemCount: _mediaImages.length,
+            itemBuilder: (c, i) => GestureDetector(
+              onTap: () => Navigator.pop(dctx, _mediaImages[i]),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  _mediaImages[i],
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.grey),
+                ),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx),
+            child: Text(state.tr('Cancel', 'বাতিল')),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final name = Uri.tryParse(picked)?.pathSegments.isNotEmpty == true
+        ? Uri.parse(picked).pathSegments.last
+        : 'image';
+    showDownloadOptionsSheet(
+      context,
+      title: name,
+      url: picked,
+    );
+  }
+
   void _openDownloadSheet(BuildContext context, AppState state, {String? url}) {
+    if (url == null &&
+        (_detectedMediaUrl == null || _detectedMediaUrl!.isEmpty) &&
+        _mediaCandidates.isEmpty &&
+        _mediaImages.isNotEmpty) {
+      _showImagePicker(context, state);
+      return;
+    }
     final target = url ?? _downloadTarget;
     if (target.isEmpty) {
       showAppSnackBar(context, state.tr('Open a page or video first.', 'আগে কোনো পেজ বা ভিডিও খুলুন।'));
