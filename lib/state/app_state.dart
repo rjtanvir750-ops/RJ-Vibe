@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
@@ -77,6 +79,9 @@ class AppState extends ChangeNotifier {
   final Set<String> _cancelledIds = {};
   final YoutubeService _youtube = YoutubeService();
   final MediaConverter _converter = MediaConverter();
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
+  bool _notificationsReady = false;
   late final HlsDownloader _hls = HlsDownloader(_dio);
   late final PageMediaExtractor _extractor = PageMediaExtractor(_dio);
   bool _initialized = false;
@@ -270,6 +275,7 @@ class AppState extends ChangeNotifier {
     }
 
     _initialized = true;
+    await _initNotifications();
     notifyListeners();
   }
 
@@ -679,6 +685,18 @@ class AppState extends ChangeNotifier {
     return 'mp4';
   }
 
+  /// Cookie header from the in-app browser session for [url], so page
+  /// extraction works on signed-in pages (e.g. Facebook/Instagram).
+  Future<String?> _browserCookieHeader(String url) async {
+    try {
+      final cookies = await WebViewCookieManager().getCookiesForDomain(url);
+      if (cookies.isEmpty) return null;
+      return cookies.map((c) => '${c.name}=${c.value}').join('; ');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<DownloadStartOutcome> startDownload({
     required String title,
     required String url,
@@ -729,7 +747,11 @@ class AppState extends ChangeNotifier {
     var sourceUrl = cleanUrl;
     var resolvedTitle = title;
     if (!direct && !hasBackend) {
-      final extracted = await _extractor.extract(cleanUrl);
+      final cookieHeader = await _browserCookieHeader(cleanUrl);
+      final extracted = await _extractor.extract(
+        cleanUrl,
+        cookieHeader: cookieHeader,
+      );
       if (extracted == null) return DownloadStartOutcome.needsBrowserOrServer;
       sourceUrl = extracted.url;
       if (resolvedTitle.trim().isEmpty && extracted.title != null) {
@@ -1217,6 +1239,45 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _initNotifications() async {
+    try {
+      await _notifications.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        ),
+      );
+      _notificationsReady = true;
+      try {
+        final androidImpl = _notifications
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>();
+        await androidImpl?.requestNotificationsPermission();
+      } catch (_) {}
+    } catch (_) {
+      _notificationsReady = false;
+    }
+  }
+
+  Future<void> _showDownloadCompleteNotification(DownloadTask task) async {
+    if (!_notificationsReady || !notifyComplete) return;
+    try {
+      await _notifications.show(
+        id: task.id.hashCode & 0x7fffffff,
+        title: tr('Download complete', 'ডাউনলোড সম্পূর্ণ'),
+        body: task.title,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'rjvibe_downloads',
+            'Downloads',
+            channelDescription: 'Download completion alerts',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+      );
+    } catch (_) {}
+  }
+
   void _updateTask(
     String id,
     DownloadTask Function(DownloadTask) updater, {
@@ -1224,7 +1285,12 @@ class AppState extends ChangeNotifier {
   }) {
     final idx = downloads.indexWhere((d) => d.id == id);
     if (idx < 0) return;
+    final previousStatus = downloads[idx].status;
     downloads[idx] = updater(downloads[idx]);
+    if (previousStatus != DownloadStatus.completed &&
+        downloads[idx].status == DownloadStatus.completed) {
+      unawaited(_showDownloadCompleteNotification(downloads[idx]));
+    }
     if (persist) {
       _saveList(_kDownloads, downloads, (d) => d.toJson());
     }

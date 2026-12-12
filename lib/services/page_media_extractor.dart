@@ -58,7 +58,9 @@ class PageMediaExtractor {
   );
 
   /// Returns the best candidate for [pageUrl], or null when nothing is found.
-  Future<ExtractedMedia?> extract(String pageUrl) async {
+  /// [cookieHeader] (from the in-app browser session) lets extraction
+  /// work on pages that need the visitor to be signed in.
+  Future<ExtractedMedia?> extract(String pageUrl, {String? cookieHeader}) async {
     final uri = Uri.tryParse(pageUrl);
     if (uri == null || !uri.hasScheme) return null;
 
@@ -69,7 +71,11 @@ class PageMediaExtractor {
         options: Options(
           responseType: ResponseType.plain,
           receiveTimeout: const Duration(seconds: 20),
-          headers: const {'Accept': 'text/html,application/xhtml+xml'},
+          headers: {
+            'Accept': 'text/html,application/xhtml+xml',
+            if (cookieHeader != null && cookieHeader.isNotEmpty)
+              'Cookie': cookieHeader,
+          },
           validateStatus: (code) => code != null && code < 500,
         ),
       );
