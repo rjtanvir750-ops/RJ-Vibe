@@ -33,6 +33,16 @@ jobs:
           sed -i 's/minSdk = flutter\.minSdkVersion/minSdk = 24/g' android/app/build.gradle.kts
           chmod +x android/gradlew
           grep -q supportsPictureInPicture android/app/src/main/AndroidManifest.xml || sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:supportsPictureInPicture="true" android:resizeableActivity="true"/' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PYEOF'
+          import re
+          p = 'android/app/build.gradle.kts'
+          s = open(p).read()
+          if 'isCoreLibraryDesugaringEnabled' not in s:
+              s = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', s, count=1)
+          if 'desugar_jdk_libs' not in s:
+              s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+          open(p, 'w').write(s)
+          PYEOF
 
       - name: Install dependencies
         run: flutter pub get
