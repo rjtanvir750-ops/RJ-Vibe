@@ -57,7 +57,7 @@ jobs:
           if 'com.chaquo.python")' not in at.split('id("dev.flutter.flutter-gradle-plugin")')[0]:
               at = at.replace('id("com.android.application")', 'id("com.android.application")\n    id("com.chaquo.python")', 1)
           if 'ChaquopyExtension' not in at:
-              at += '\nextensions.configure<com.chaquo.python.ChaquopyExtension> {\n    python {\n        version = "3.12"\n        pip {\n            install("yt-dlp")\n        }\n    }\n}\n'
+              at += '\nextensions.configure<com.chaquo.python.ChaquopyExtension> {\n    python.version = "3.12"\n    python.pip.install("yt-dlp")\n}\n'
           if 'buildscript {' not in at:
               _agpVer = '9.0.1'
               _m = re.search(r'com\.android\.application"\) version "([^"]+)"', st)
