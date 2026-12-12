@@ -96,7 +96,9 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
       context,
       '/player',
       arguments: PlayerRouteArgs(
-        title: asset.title.isNotEmpty ? asset.title : 'WhatsApp Status',
+        title: (asset.title != null && asset.title!.isNotEmpty)
+            ? asset.title!
+            : 'WhatsApp Status',
         url: file.path,
         durationSec: asset.duration,
         isLocalFile: true,
@@ -109,7 +111,7 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
       final file = await asset.file;
       if (file == null) throw Exception('missing');
       final dir = await state.downloadsDirectory();
-      var name = asset.title.trim();
+      var name = asset.title?.trim() ?? '';
       final dot = file.path.lastIndexOf('.');
       final ext = dot > 0 ? file.path.substring(dot) : '';
       if (name.isEmpty) {
