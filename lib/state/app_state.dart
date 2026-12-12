@@ -61,7 +61,12 @@ class AppState extends ChangeNotifier {
   static const _kHoldSpeed = 'rjv_hold_speed';
   static const _kSaveHistory = 'rjv_save_playback_history';
   static const _kPlaybackPositions = 'rjv_playback_positions';
+  static const _kWatchHistory = 'rjv_watch_history';
+  static const _kPreferredCodec = 'rjv_pref_codec';
+  static const _kAutoSelectFormat = 'rjv_auto_select_format';
+  static const _kMaxDownloads = 'rjv_max_downloads';
   static const _kVaultSites = 'rjv_vault_sites';
+  static const _kCustomShortcuts = 'rjv_custom_shortcuts';
 
   SharedPreferences? _prefs;
   final Dio _dio = Dio(
@@ -94,6 +99,9 @@ class AppState extends ChangeNotifier {
   String profileEmail = 'tanvirhossianr@gmail.com';
   String preferredQuality = '1080p';
   String preferredFormat = 'MP4';
+  String preferredCodec = 'Default';
+  bool autoSelectFormat = true;
+  int maxConcurrentDownloads = 3;
   bool downloadViaMobileData = true;
   String backendServerUrl = '';
 
@@ -129,11 +137,13 @@ class AppState extends ChangeNotifier {
   List<WatchLaterItem> watchLater = [];
   List<BrowserEntry> browserHistory = [];
   List<BrowserEntry> bookmarks = [];
+  List<WatchHistoryItem> watchHistory = [];
   List<SiteAccount> siteAccounts = List<SiteAccount>.from(defaultSiteAccounts);
   // Private 18+ sites inside the Vault: up to 50 links the user adds
   // themselves. Nothing is bundled into the app; these stay on-device
   // behind the vault PIN.
   List<BrowserEntry> vaultSites = [];
+  List<BrowserEntry> customShortcuts = [];
 
   // In-app mini player (PiP-style floating window inside the app).
   String? miniPlayerUrl;
@@ -214,6 +224,9 @@ class AppState extends ChangeNotifier {
     profileName = _prefs?.getString(_kProfileName) ?? 'Tanvir Hossain';
     profileEmail = _prefs?.getString(_kProfileEmail) ?? 'tanvirhossianr@gmail.com';
     preferredQuality = _prefs?.getString(_kPreferredQuality) ?? '1080p';
+    preferredCodec = _prefs?.getString(_kPreferredCodec) ?? 'Default';
+    autoSelectFormat = _prefs?.getBool(_kAutoSelectFormat) ?? true;
+    maxConcurrentDownloads = _prefs?.getInt(_kMaxDownloads) ?? 3;
     preferredFormat = _prefs?.getString(_kPreferredFormat) ?? 'MP4';
     downloadViaMobileData = _prefs?.getBool(_kMobileData) ?? true;
     backendServerUrl = _prefs?.getString(_kBackendUrl) ?? '';
@@ -251,6 +264,8 @@ class AppState extends ChangeNotifier {
     browserHistory = _decodeList(_kHistory, BrowserEntry.fromJson);
     bookmarks = _decodeList(_kBookmarks, BrowserEntry.fromJson);
     vaultSites = _decodeList(_kVaultSites, BrowserEntry.fromJson);
+    customShortcuts = _decodeList(_kCustomShortcuts, BrowserEntry.fromJson);
+    watchHistory = _decodeList(_kWatchHistory, WatchHistoryItem.fromJson);
 
     final savedPositions = _prefs?.getString(_kPlaybackPositions);
     if (savedPositions != null && savedPositions.isNotEmpty) {
@@ -331,6 +346,9 @@ class AppState extends ChangeNotifier {
     String? format,
     bool? mobileData,
     String? serverUrl,
+    String? codec,
+    bool? autoSelect,
+    int? maxTasks,
   }) {
     if (quality != null) {
       preferredQuality = quality;
@@ -347,6 +365,19 @@ class AppState extends ChangeNotifier {
     if (serverUrl != null) {
       backendServerUrl = serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
       _prefs?.setString(_kBackendUrl, backendServerUrl);
+    }
+    if (codec != null) {
+      preferredCodec = codec;
+      _prefs?.setString(_kPreferredCodec, codec);
+    }
+    if (autoSelect != null) {
+      autoSelectFormat = autoSelect;
+      _prefs?.setBool(_kAutoSelectFormat, autoSelect);
+    }
+    if (maxTasks != null) {
+      maxConcurrentDownloads = maxTasks.clamp(1, 6);
+      _prefs?.setInt(_kMaxDownloads, maxConcurrentDownloads);
+      _pumpQueue();
     }
     notifyListeners();
   }
@@ -518,6 +549,32 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void addCustomShortcut(String title, String url) {
+    final clean = url.trim();
+    if (clean.isEmpty) return;
+    final normalized = (clean.startsWith('http://') || clean.startsWith('https://'))
+        ? clean
+        : 'https://$clean';
+    customShortcuts.insert(
+      0,
+      BrowserEntry(
+        url: normalized,
+        title: title.trim().isEmpty
+            ? (Uri.tryParse(normalized)?.host ?? normalized)
+            : title.trim(),
+        timestamp: 'custom',
+      ),
+    );
+    _saveList(_kCustomShortcuts, customShortcuts, (e) => e.toJson());
+    notifyListeners();
+  }
+
+  void removeCustomShortcut(BrowserEntry entry) {
+    customShortcuts.remove(entry);
+    _saveList(_kCustomShortcuts, customShortcuts, (e) => e.toJson());
+    notifyListeners();
+  }
+
   void setVaultPin(String pin) {
     vaultPin = pin;
     _prefs?.setString(_kVaultPin, pin);
@@ -620,6 +677,45 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------------------
   // Playback history
   // ---------------------------------------------------------------------------
+  void recordWatch({
+    required String title,
+    required String url,
+    String thumbnailAsset = 'assets/images/cinema.jpg',
+    int durationSec = 0,
+    bool isLocalFile = false,
+  }) {
+    if (!savePlaybackHistory || url.trim().isEmpty) return;
+    watchHistory.removeWhere((h) => h.url == url);
+    watchHistory.insert(
+      0,
+      WatchHistoryItem(
+        title: title,
+        url: url,
+        thumbnailAsset: thumbnailAsset,
+        durationSec: durationSec,
+        watchedAt: _nowStamp(),
+        isLocalFile: isLocalFile,
+      ),
+    );
+    if (watchHistory.length > 50) {
+      watchHistory = watchHistory.sublist(0, 50);
+    }
+    _saveList(_kWatchHistory, watchHistory, (h) => h.toJson());
+    notifyListeners();
+  }
+
+  void removeWatchHistory(String url) {
+    watchHistory.removeWhere((h) => h.url == url);
+    _saveList(_kWatchHistory, watchHistory, (h) => h.toJson());
+    notifyListeners();
+  }
+
+  void clearWatchHistory() {
+    watchHistory = [];
+    _saveList(_kWatchHistory, watchHistory, (h) => h.toJson());
+    notifyListeners();
+  }
+
   int? playbackPositionFor(String url) {
     final pos = playbackPositions[url];
     if (pos == null || pos < 2000) return null;
@@ -671,6 +767,9 @@ class AppState extends ChangeNotifier {
 
   /// Lists the streams available for a YouTube link (used by the download sheet).
   Future<List<YoutubeFormat>> youtubeFormats(String url) => _youtube.fetchFormats(url);
+
+  /// Best playable HLS playlist URL for a YouTube link (native playback).
+  Future<String?> youtubeHlsUrl(String url) => _youtube.bestHlsPlaylistUrl(url);
 
   /// Searches videos for the Home page (results stay on Home, downloadable).
   Future<List<YoutubeSearchResult>> searchYoutubeVideos(String query) =>
@@ -774,6 +873,10 @@ class AppState extends ChangeNotifier {
             : (chosenFormat.toUpperCase() == 'MP3' ? 'mp3' : 'mp4'));
     final savePath = '${dir.path}/${_safeFileBase(resolvedTitle, id)}_$id.$ext';
 
+    final overLimit = downloads
+            .where((d) => d.status == DownloadStatus.downloading)
+            .length >=
+        maxConcurrentDownloads;
     final task = DownloadTask(
       id: id,
       title: resolvedTitle.isEmpty ? 'Media_$id' : resolvedTitle,
@@ -785,7 +888,7 @@ class AppState extends ChangeNotifier {
       totalBytes: 0,
       downloadedBytes: 0,
       progress: 0,
-      status: DownloadStatus.downloading,
+      status: overLimit ? DownloadStatus.queued : DownloadStatus.downloading,
       createdAt: _nowStamp(),
       isPrivate: isPrivate,
       durationSec: durationSec,
@@ -796,13 +899,7 @@ class AppState extends ChangeNotifier {
     await _saveList(_kDownloads, downloads, (d) => d.toJson());
     notifyListeners();
 
-    if (isHls) {
-      unawaited(_downloadHlsStream(task));
-    } else if (hasBackend && !isDirectResolved) {
-      unawaited(_downloadViaBackend(task));
-    } else {
-      unawaited(_downloadDirectFile(task, sourceUrl));
-    }
+    if (!overLimit) _launchTask(task);
     return DownloadStartOutcome.started;
   }
 
@@ -828,6 +925,10 @@ class AppState extends ChangeNotifier {
     final dir = await downloadsDirectory();
     final savePath = '${dir.path}/${_safeFileBase(title, id)}_$id.$formatExt';
 
+    final overLimit = downloads
+            .where((d) => d.status == DownloadStatus.downloading)
+            .length >=
+        maxConcurrentDownloads;
     final task = DownloadTask(
       id: id,
       title: title.isEmpty ? 'YouTube_$id' : title,
@@ -839,7 +940,7 @@ class AppState extends ChangeNotifier {
       totalBytes: expectedBytes,
       downloadedBytes: 0,
       progress: 0,
-      status: DownloadStatus.downloading,
+      status: overLimit ? DownloadStatus.queued : DownloadStatus.downloading,
       createdAt: _nowStamp(),
       isPrivate: isPrivate,
       durationSec: durationSec,
@@ -851,7 +952,7 @@ class AppState extends ChangeNotifier {
     await _saveList(_kDownloads, downloads, (d) => d.toJson());
     notifyListeners();
 
-    unawaited(_downloadYoutubeStream(task));
+    if (!overLimit) _launchTask(task);
     return DownloadStartOutcome.started;
   }
 
@@ -1280,6 +1381,47 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  void _launchTask(DownloadTask task) {
+    switch (task.source) {
+      case 'youtube':
+      case 'youtube_hls':
+        unawaited(_downloadYoutubeStream(task));
+        break;
+      case 'hls':
+        unawaited(_downloadHlsStream(task));
+        break;
+      case 'backend':
+        unawaited(_downloadViaBackend(task));
+        break;
+      default:
+        unawaited(_downloadDirectFile(task, task.url));
+    }
+  }
+
+  /// Starts queued downloads while there is a free slot
+  /// (maxConcurrentDownloads setting).
+  void _pumpQueue() {
+    int running() => downloads
+        .where((d) => d.status == DownloadStatus.downloading)
+        .length;
+    while (running() < maxConcurrentDownloads) {
+      DownloadTask? next;
+      for (final t in downloads) {
+        if (t.status == DownloadStatus.queued) {
+          next = t;
+          break;
+        }
+      }
+      if (next == null) return;
+      _updateTask(
+        next.id,
+        (t) => t.copyWith(status: DownloadStatus.downloading),
+        persist: true,
+      );
+      _launchTask(next);
+    }
+  }
+
   void _updateTask(
     String id,
     DownloadTask Function(DownloadTask) updater, {
@@ -1292,6 +1434,12 @@ class AppState extends ChangeNotifier {
     if (previousStatus != DownloadStatus.completed &&
         downloads[idx].status == DownloadStatus.completed) {
       unawaited(_showDownloadCompleteNotification(downloads[idx]));
+    }
+    if (previousStatus == DownloadStatus.downloading &&
+        (downloads[idx].status == DownloadStatus.completed ||
+            downloads[idx].status == DownloadStatus.failed ||
+            downloads[idx].status == DownloadStatus.paused)) {
+      _pumpQueue();
     }
     if (persist) {
       _saveList(_kDownloads, downloads, (d) => d.toJson());

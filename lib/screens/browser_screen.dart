@@ -5,6 +5,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../data/seed_data.dart';
+import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
@@ -508,14 +509,43 @@ class _BrowserScreenState extends State<BrowserScreen> {
           mainAxisSpacing: 14,
           crossAxisSpacing: 14,
           children: [
-            _siteIcon(context, 'YouTube', Icons.play_circle_fill, Colors.red, url: 'https://www.youtube.com'),
-            _siteIcon(context, 'TikTok', Icons.music_note, Colors.white, url: 'https://www.tiktok.com'),
-            _siteIcon(context, 'Facebook', Icons.facebook, Colors.blue, url: 'https://www.facebook.com/watch'),
-            _siteIcon(context, 'X / Twitter', Icons.close, Colors.white, url: 'https://x.com'),
-            _siteIcon(context, 'Instagram', Icons.camera_alt, Colors.pinkAccent, url: 'https://www.instagram.com'),
-            _siteIcon(context, '100+ Sites', Icons.public, const Color(0xFFEF4444), route: '/site-directory'),
-            _siteIcon(context, 'AI Models', Icons.auto_awesome, Colors.amber, route: '/ai-models'),
-            _siteIcon(context, 'AdBlock', Icons.shield, Colors.green, route: '/adblock-dns'),
+            _siteIcon(context, 'YouTube', Icons.play_circle_fill, const Color(0xFFFF0000), url: 'https://www.youtube.com'),
+            _siteIcon(
+              context,
+              'Instagram',
+              Icons.camera_alt_rounded,
+              Colors.pinkAccent,
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              url: 'https://www.instagram.com',
+            ),
+            _siteIcon(context, 'Facebook', Icons.facebook, const Color(0xFF1877F2), url: 'https://www.facebook.com'),
+            _siteIcon(context, 'TikTok', Icons.music_note, Colors.black, url: 'https://www.tiktok.com'),
+            _siteIcon(context, 'Twitter/X', Icons.close, Colors.black, url: 'https://x.com'),
+            _siteIcon(context, 'SoundCloud', Icons.cloud, const Color(0xFFFF5500), url: 'https://soundcloud.com'),
+            ...state.customShortcuts.map(
+              (e) => _siteIcon(
+                context,
+                e.title,
+                Icons.public,
+                const Color(0xFF27272E),
+                url: e.url,
+                onLongPress: () => _confirmRemoveShortcut(context, state, e),
+              ),
+            ),
+            _siteIcon(
+              context,
+              state.tr('Add site', 'সাইট যোগ করুন'),
+              Icons.add,
+              const Color(0xFF1F1F24),
+              onTap: () => _showAddSiteDialog(context, state),
+            ),
+            _siteIcon(context, '100+ Sites', Icons.public, const Color(0xFF1F1F24), iconColor: const Color(0xFFEF4444), route: '/site-directory'),
+            _siteIcon(context, 'AI Models', Icons.auto_awesome, const Color(0xFF2A2110), iconColor: Colors.amber, route: '/ai-models'),
+            _siteIcon(context, 'AdBlock', Icons.shield, const Color(0xFF142B1C), iconColor: Colors.greenAccent, route: '/adblock-dns'),
           ],
         ),
         if (state.bookmarks.isNotEmpty) ...[
@@ -536,8 +566,193 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 ),
               )),
         ],
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            _quickCard(
+              Icons.bookmark_rounded,
+              const Color(0xFFEF4444),
+              state.tr('Bookmarks', 'বুকমার্কস'),
+              () => _showBookmarksSheet(context, state),
+            ),
+            const SizedBox(width: 10),
+            _quickCard(
+              Icons.history_rounded,
+              const Color(0xFFEF4444),
+              state.tr('History', 'ইতিহাস'),
+              () => _showHistorySheet(context, state),
+            ),
+            const SizedBox(width: 10),
+            _quickCard(
+              Icons.public,
+              const Color(0xFFEF4444),
+              state.tr('Sites', 'সাইটসমূহ'),
+              () => Navigator.pushNamed(context, '/site-directory'),
+            ),
+          ],
+        ),
+        if (state.browserHistory.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Text(
+                state.tr('Recent', 'সাম্প্রতিক'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => _showHistorySheet(context, state),
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
+                child: Text(state.tr('See all', 'সব দেখুন')),
+              ),
+            ],
+          ),
+          ...state.browserHistory.take(5).map((h) {
+            final host = Uri.tryParse(h.url)?.host ?? h.url;
+            final bare = host.startsWith('www.') ? host.substring(4) : host;
+            final initial = bare.isNotEmpty ? bare[0].toUpperCase() : '•';
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A1A20),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => _navigateToInput(h.url),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 16,
+                          backgroundColor: const Color(0xFF3A151C),
+                          child: Text(
+                            initial,
+                            style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                              Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: Colors.grey, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
       ],
     );
+  }
+
+  Widget _quickCard(IconData icon, Color color, String label, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1A20),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white10),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(height: 6),
+              Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAddSiteDialog(BuildContext context, AppState state) async {
+    final nameCtrl = TextEditingController();
+    final urlCtrl = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1F1F24),
+        title: Text(state.tr('Add site', 'সাইট যোগ করুন')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(labelText: state.tr('Name (optional)', 'নাম (ঐচ্ছিক)')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: urlCtrl,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: state.tr('Website link', 'ওয়েবসাইট লিংক'),
+                hintText: 'example.com',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: Text(state.tr('Cancel', 'বাতিল')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: Text(state.tr('Add', 'যোগ করুন'), style: const TextStyle(color: Color(0xFFEF4444))),
+          ),
+        ],
+      ),
+    );
+    final rawName = nameCtrl.text;
+    final rawUrl = urlCtrl.text.trim();
+    nameCtrl.dispose();
+    urlCtrl.dispose();
+    if (saved != true || rawUrl.isEmpty || !mounted) return;
+    state.addCustomShortcut(rawName, rawUrl);
+    if (!mounted) return;
+    showAppSnackBar(context, state.tr('Site added', 'সাইট যোগ হয়েছে'));
+  }
+
+  Future<void> _confirmRemoveShortcut(
+    BuildContext context,
+    AppState state,
+    BrowserEntry entry,
+  ) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1F1F24),
+        title: Text(state.tr('Remove shortcut?', 'শর্টকাট সরাবেন?')),
+        content: Text(entry.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: Text(state.tr('Cancel', 'বাতিল')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: Text(state.tr('Remove', 'সরান'), style: const TextStyle(color: Color(0xFFEF4444))),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) state.removeCustomShortcut(entry);
   }
 
   Widget _siteIcon(
@@ -547,24 +762,41 @@ class _BrowserScreenState extends State<BrowserScreen> {
     Color color, {
     String? url,
     String? route,
+    Gradient? gradient,
+    Color? iconColor,
+    VoidCallback? onTap,
+    VoidCallback? onLongPress,
   }) {
     return GestureDetector(
-      onTap: () {
-        if (route != null) {
-          Navigator.pushNamed(context, route);
-        } else if (url != null) {
-          _navigateToInput(url);
-        }
-      },
+      onTap: onTap ??
+          () {
+            if (route != null) {
+              Navigator.pushNamed(context, route);
+            } else if (url != null) {
+              _navigateToInput(url);
+            }
+          },
+      onLongPress: onLongPress,
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFF1F1F24), borderRadius: BorderRadius.circular(14)),
-            child: Icon(icon, color: color, size: 26),
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              gradient: gradient,
+              color: gradient == null ? color : null,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: iconColor ?? Colors.white, size: 26),
           ),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );

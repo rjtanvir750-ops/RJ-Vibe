@@ -202,8 +202,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Professional YouTube-style card: real thumbnail, duration badge,
-  /// channel avatar/meta, subtle download action. No fake badges.
+  /// Professional YouTube-style card: edge-to-edge real thumbnail,
+  /// duration badge, channel row below. No fake badges or play button.
   Widget _buildYtResultCard(BuildContext context, AppState state, YoutubeSearchResult r) {
     final meta = [
       r.author,
@@ -221,91 +221,92 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+        padding: const EdgeInsets.only(top: 4, bottom: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.network(
-                      r.thumbnailUrl,
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    r.thumbnailUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (c, e, st) => Image.asset(
+                      thumbCinema,
                       fit: BoxFit.cover,
-                      errorBuilder: (c, e, st) => Image.asset(
-                        thumbCinema,
-                        fit: BoxFit.cover,
-                      ),
                     ),
-                    if (r.durationSec > 0)
-                      Positioned(
-                        right: 8,
-                        bottom: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.8),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            formatDuration(r.durationSec),
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                          ),
+                  ),
+                  if (r.durationSec > 0)
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.8),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          formatDuration(r.durationSec),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: const Color(0xFF27272E),
-                  child: Text(
-                    r.author.isNotEmpty ? r.author[0].toUpperCase() : 'R',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: const Color(0xFF27272E),
+                    child: Text(
+                      r.author.isNotEmpty ? r.author[0].toUpperCase() : 'R',
+                      style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        r.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.25),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.grey, fontSize: 12),
-                      ),
-                    ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          r.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.25),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          meta,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: state.tr('Download', 'ডাউনলোড'),
-                  icon: const Icon(Icons.download_outlined, color: Colors.white70, size: 20),
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  onPressed: () => showDownloadOptionsSheet(
-                    context,
-                    title: r.title,
-                    url: r.url,
-                    thumbnailAsset: thumbCinema,
-                    durationSec: r.durationSec,
+                  IconButton(
+                    tooltip: state.tr('Download', 'ডাউনলোড'),
+                    icon: const Icon(Icons.download_outlined, color: Colors.white70, size: 20),
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    onPressed: () => showDownloadOptionsSheet(
+                      context,
+                      title: r.title,
+                      url: r.url,
+                      thumbnailAsset: thumbCinema,
+                      thumbnailUrl: r.thumbnailUrl,
+                      durationSec: r.durationSec,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -323,18 +324,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+      padding: const EdgeInsets.only(top: 4, bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AspectRatio(
             aspectRatio: 16 / 9,
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFF1F1F24),
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
+            child: Container(color: const Color(0xFF1F1F24)),
           ),
           const SizedBox(height: 10),
           Row(

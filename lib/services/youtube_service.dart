@@ -148,6 +148,24 @@ class YoutubeService {
     return result;
   }
 
+  /// Best directly playable stream URL for [urlOrId]: the top HLS muxed
+  /// playlist (video+audio), falling back to the best muxed file.
+  /// Used for in-app native playback without the YouTube embed chrome.
+  Future<String?> bestHlsPlaylistUrl(String urlOrId) async {
+    try {
+      final manifest = await _client.videos.streams.getManifest(urlOrId);
+      final hls = manifest.hls.whereType<HlsMuxedStreamInfo>().toList()
+        ..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
+      if (hls.isNotEmpty) return hls.first.url.toString();
+      final muxed = manifest.muxed.toList()
+        ..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
+      if (muxed.isNotEmpty) return muxed.first.url.toString();
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Searches YouTube so anything typed on the Home page shows results
   /// right on the Home page (playable and downloadable), with no web
   /// search engine involved.

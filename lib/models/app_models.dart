@@ -227,6 +227,42 @@ class BrowserEntry {
       );
 }
 
+class WatchHistoryItem {
+  final String title;
+  final String url;
+  final String thumbnailAsset;
+  final int durationSec;
+  final String watchedAt;
+  final bool isLocalFile;
+
+  const WatchHistoryItem({
+    required this.title,
+    required this.url,
+    this.thumbnailAsset = 'assets/images/cinema.jpg',
+    this.durationSec = 0,
+    required this.watchedAt,
+    this.isLocalFile = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'url': url,
+        'thumbnailAsset': thumbnailAsset,
+        'durationSec': durationSec,
+        'watchedAt': watchedAt,
+        'isLocalFile': isLocalFile,
+      };
+
+  factory WatchHistoryItem.fromJson(Map<String, dynamic> json) => WatchHistoryItem(
+        title: json['title'] as String? ?? '',
+        url: json['url'] as String? ?? '',
+        thumbnailAsset: json['thumbnailAsset'] as String? ?? 'assets/images/cinema.jpg',
+        durationSec: (json['durationSec'] as num?)?.toInt() ?? 0,
+        watchedAt: json['watchedAt'] as String? ?? '',
+        isLocalFile: json['isLocalFile'] as bool? ?? false,
+      );
+}
+
 class SiteAccount {
   final String id;
   final String name;

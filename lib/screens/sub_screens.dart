@@ -31,11 +31,197 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
     super.dispose();
   }
 
+  Widget _sectionHeader(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Color(0xFFEF4444),
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+  }
+
+  Widget _card(List<Widget> rows) {
+    final children = <Widget>[];
+    for (var i = 0; i < rows.length; i++) {
+      if (i > 0) {
+        children.add(const Divider(color: Colors.white10, height: 1, indent: 66, endIndent: 14));
+      }
+      children.add(rows[i]);
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A20),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Column(children: children),
+      ),
+    );
+  }
+
+  Widget _iconBox(IconData icon, Color bg) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, color: Colors.white, size: 20),
+    );
+  }
+
+  Widget _valueRow({
+    required IconData icon,
+    required Color iconBg,
+    required String title,
+    required String subtitle,
+    required String value,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            _iconBox(icon, iconBg),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF26262E),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, color: Colors.grey, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _switchRow({
+    required IconData icon,
+    required Color iconBg,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        children: [
+          _iconBox(icon, iconBg),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            activeColor: const Color(0xFFEF4444),
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickOne(
+    BuildContext context,
+    AppState state,
+    String title,
+    List<String> options,
+    String current,
+    void Function(String) onPick,
+  ) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1F1F24),
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: options.map((opt) {
+            final selected = opt == current;
+            return ListTile(
+              dense: true,
+              title: Text(opt, style: TextStyle(fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
+              trailing: Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                color: selected ? const Color(0xFFEF4444) : Colors.grey,
+                size: 20,
+              ),
+              onTap: () => Navigator.pop(dctx, opt),
+            );
+          }).toList(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx),
+            child: Text(state.tr('Cancel', 'বাতিল')),
+          ),
+        ],
+      ),
+    );
+    if (picked != null) onPick(picked);
+  }
+
+  Future<void> _showDownloadPath(AppState state) async {
+    final dir = await state.downloadsDirectory();
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1F1F24),
+        title: Text(state.tr('Download path', 'ডাউনলোড পাথ')),
+        content: SelectableText(dir.path, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx),
+            child: Text(state.tr('Close', 'বন্ধ করুন')),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
     const qualities = ['4K', '1080p', '720p', '480p', '320 kbps'];
     const formats = ['MP4', 'MP3'];
+    const codecs = ['Default', 'MP4', 'WebM'];
+    const taskOptions = ['1', '2', '3', '4', '5', '6'];
 
     return Scaffold(
       appBar: AppBar(
@@ -43,45 +229,105 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
         title: Text(state.tr('Download Settings', 'ডাউনলোড সেটিংস')),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          ListTile(
-            title: Text(state.tr('Preferred Quality', 'পছন্দের কোয়ালিটি')),
-            trailing: DropdownButton<String>(
-              value: qualities.contains(state.preferredQuality) ? state.preferredQuality : '1080p',
-              dropdownColor: const Color(0xFF1F1F24),
-              items: qualities.map((q) => DropdownMenuItem(value: q, child: Text(q))).toList(),
-              onChanged: (v) {
-                if (v != null) state.updateDownloadSettings(quality: v);
-              },
+          _sectionHeader(state.tr('NEW DOWNLOADS', 'নতুন ডাউনলোড')),
+          _card([
+            _valueRow(
+              icon: Icons.high_quality_outlined,
+              iconBg: const Color(0xFF2E1065),
+              title: state.tr('Preferred quality', 'পছন্দের কোয়ালিটি'),
+              subtitle: state.tr('Auto-selected for new video links', 'নতুন ভিডিও লিংকের জন্য অটো-সিলেক্ট হবে'),
+              value: state.preferredQuality,
+              onTap: () => _pickOne(
+                context,
+                state,
+                state.tr('Preferred quality', 'পছন্দের কোয়ালিটি'),
+                qualities,
+                state.preferredQuality,
+                (v) => state.updateDownloadSettings(quality: v),
+              ),
             ),
-          ),
-          ListTile(
-            title: Text(state.tr('Preferred Format', 'পছন্দের ফরম্যাট')),
-            trailing: DropdownButton<String>(
-              value: formats.contains(state.preferredFormat) ? state.preferredFormat : 'MP4',
-              dropdownColor: const Color(0xFF1F1F24),
-              items: formats.map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
-              onChanged: (v) {
-                if (v != null) state.updateDownloadSettings(format: v);
-              },
+            _valueRow(
+              icon: Icons.video_library_outlined,
+              iconBg: const Color(0xFF172E4D),
+              title: state.tr('Preferred format', 'পছন্দের ফরম্যাট'),
+              subtitle: state.tr('Preferred container; falls back to closest if unavailable', 'পছন্দের কন্টেইনার; না পেলে কাছাকাছি ফরম্যাট নেওয়া হবে'),
+              value: state.preferredFormat,
+              onTap: () => _pickOne(
+                context,
+                state,
+                state.tr('Preferred format', 'পছন্দের ফরম্যাট'),
+                formats,
+                state.preferredFormat,
+                (v) => state.updateDownloadSettings(format: v),
+              ),
             ),
-          ),
-          SwitchListTile(
-            value: state.downloadViaMobileData,
-            activeColor: const Color(0xFFEF4444),
-            onChanged: (v) => state.updateDownloadSettings(mobileData: v),
-            title: Text(state.tr('Download over Mobile Data', 'মোবাইল ডেটা দিয়ে ডাউনলোড')),
-          ),
-          const Divider(color: Colors.white12, height: 28),
-          Text(
-            state.tr('Optional RJ Vibe Extractor Server URL', 'ঐচ্ছিক RJ Vibe সার্ভার URL'),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-          const SizedBox(height: 6),
+            _valueRow(
+              icon: Icons.tune_rounded,
+              iconBg: const Color(0xFF14532D),
+              title: state.tr('Preferred video codec', 'পছন্দের ভিডিও কোডেক'),
+              subtitle: state.tr('Selects matching source stream when available', 'পাওয়া গেলে মিলিয়ে স্ট্রিম বাছাই করবে'),
+              value: state.preferredCodec,
+              onTap: () => _pickOne(
+                context,
+                state,
+                state.tr('Preferred video codec', 'পছন্দের ভিডিও কোডেক'),
+                codecs,
+                state.preferredCodec,
+                (v) => state.updateDownloadSettings(codec: v),
+              ),
+            ),
+            _switchRow(
+              icon: Icons.download_rounded,
+              iconBg: const Color(0xFF4A1626),
+              title: state.tr('Auto-select preferred format', 'পছন্দের ফরম্যাট অটো-সিলেক্ট'),
+              subtitle: state.tr('Pre-selects your saved format in the download sheet', 'ডাউনলোড শিটে আপনার সেভ করা ফরম্যাট আগে থেকে বাছাই করবে'),
+              value: state.autoSelectFormat,
+              onChanged: (v) => state.updateDownloadSettings(autoSelect: v),
+            ),
+          ]),
+          _sectionHeader(state.tr('STORAGE', 'স্টোরেজ')),
+          _card([
+            _valueRow(
+              icon: Icons.folder_outlined,
+              iconBg: const Color(0xFF4A2E10),
+              title: state.tr('Download path', 'ডাউনলোড পাথ'),
+              subtitle: state.tr('Internal · RJ Vibe folder', 'ইন্টারনাল · RJ Vibe ফোল্ডার'),
+              value: state.tr('Internal', 'ইন্টারনাল'),
+              onTap: () => _showDownloadPath(state),
+            ),
+          ]),
+          _sectionHeader(state.tr('NETWORK', 'নেটওয়ার্ক')),
+          _card([
+            _valueRow(
+              icon: Icons.speed_outlined,
+              iconBg: const Color(0xFF14342E),
+              title: state.tr('Max download tasks', 'সর্বোচ্চ ডাউনলোড টাস্ক'),
+              subtitle: state.tr('Downloads running at the same time', 'একসাথে চলমান ডাউনলোডের সংখ্যা'),
+              value: '${state.maxConcurrentDownloads}',
+              onTap: () => _pickOne(
+                context,
+                state,
+                state.tr('Max download tasks', 'সর্বোচ্চ ডাউনলোড টাস্ক'),
+                taskOptions,
+                '${state.maxConcurrentDownloads}',
+                (v) => state.updateDownloadSettings(maxTasks: int.tryParse(v) ?? 3),
+              ),
+            ),
+            _switchRow(
+              icon: Icons.signal_cellular_alt,
+              iconBg: const Color(0xFF4A1626),
+              title: state.tr('Download via mobile data', 'মোবাইল ডেটা দিয়ে ডাউনলোড'),
+              subtitle: state.tr('Media will be downloaded using cellular data', 'সেলুলার ডেটা ব্যবহার করে ডাউনলোড হবে'),
+              value: state.downloadViaMobileData,
+              onChanged: (v) => state.updateDownloadSettings(mobileData: v),
+            ),
+          ]),
+          _sectionHeader(state.tr('EXTRACTOR SERVER (OPTIONAL)', 'এক্সট্রাক্টর সার্ভার (ঐচ্ছিক)')),
           Text(
             state.tr(
-              'If you host the RJ Vibe Node/Express backend (with yt-dlp), enter its URL here to download YouTube/TikTok links directly.',
+              'If you host the RJ Vibe Node/Express backend (with yt-dlp), enter its URL here to download YouTube/TikTok links through it.',
               'আপনি যদি yt-dlp সহ RJ Vibe সার্ভার চালান, তাহলে তার URL এখানে দিলে YouTube/TikTok সরাসরি ডাউনলোড করা যাবে।',
             ),
             style: const TextStyle(color: Colors.grey, fontSize: 12),

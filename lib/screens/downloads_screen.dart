@@ -25,8 +25,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     super.dispose();
   }
 
-  void _triggerQuickUrlDownload(BuildContext context) {
-    final url = _urlController.text.trim();
+  void _startDownloadFromUrl(BuildContext context, String rawUrl) {
+    final url = rawUrl.trim();
     if (url.isEmpty) return;
     final uri = Uri.tryParse(url);
     final rawName = (uri != null && uri.pathSegments.isNotEmpty)
@@ -37,7 +37,46 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       title: rawName.isEmpty ? 'RJ_Media' : rawName,
       url: url,
     );
+  }
+
+  void _triggerQuickUrlDownload(BuildContext context) {
+    _startDownloadFromUrl(context, _urlController.text);
     _urlController.clear();
+  }
+
+  Future<void> _showAddLinkDialog(BuildContext context, AppState state) async {
+    final ctrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1F1F24),
+        title: Text(state.tr('Add a link to download', 'ডাউনলোডের লিংক যোগ করুন')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: state.tr('Paste a video or page link...', 'ভিডিও বা পেজের লিংক পেস্ট করুন...'),
+            prefixIcon: const Icon(Icons.link, color: Color(0xFFEF4444)),
+          ),
+          onSubmitted: (_) => Navigator.pop(dctx, true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: Text(state.tr('Cancel', 'বাতিল')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: Text(state.tr('Download', 'ডাউনলোড'), style: const TextStyle(color: Color(0xFFEF4444))),
+          ),
+        ],
+      ),
+    );
+    final raw = ctrl.text;
+    ctrl.dispose();
+    if (confirmed == true && mounted) {
+      _startDownloadFromUrl(context, raw);
+    }
   }
 
   @override
@@ -62,7 +101,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF131317),
         title: Text(
-          state.tr('Downloads', 'ডাউনলোডস'),
+          state.tr('My Files', 'আমার ফাইল'),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
@@ -78,9 +117,43 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           ),
         ],
       ),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 84),
+        child: FloatingActionButton.extended(
+          onPressed: () => _showAddLinkDialog(context, state),
+          backgroundColor: const Color(0xFFEF4444),
+          icon: const Icon(Icons.add, color: Colors.white),
+          label: Text(
+            state.tr('Add', 'যোগ করুন'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
         children: [
+          Text(
+            state.tr('Offline videos, music & saved items', 'অফলাইন ভিডিও, মিউজিক ও সেভ করা আইটেম'),
+            style: const TextStyle(color: Colors.grey, fontSize: 13),
+          ),
+          const SizedBox(height: 14),
+          _myFilesCard(
+            context,
+            icon: Icons.bookmark_outline,
+            gradient: const LinearGradient(colors: [Color(0xFFEF4444), Color(0xFFEC4899)]),
+            title: state.tr('Watch later', 'পরে দেখুন'),
+            subtitle: state.tr('Saved videos to watch anytime', 'যেকোনো সময় দেখার জন্য সেভ করা ভিডিও'),
+            onTap: () => setState(() => _filter = 'watch_later'),
+          ),
+          _myFilesCard(
+            context,
+            icon: Icons.history,
+            color: const Color(0xFF3A151C),
+            title: state.tr('Watch History', 'দেখার ইতিহাস'),
+            subtitle: state.tr('Recently watched videos & resume points', 'সাম্প্রতিক দেখা ভিডিও ও resume পয়েন্ট'),
+            onTap: () => setState(() => _filter = 'history'),
+          ),
+
           // Storage Card
           Container(
             padding: const EdgeInsets.all(14),
@@ -164,12 +237,57 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 _filterChip('completed', state.tr('Completed', 'সম্পন্ন')),
                 const SizedBox(width: 8),
                 _filterChip('watch_later', '${state.tr('Watch Later', 'পরে দেখুন')} (${state.watchLater.length})'),
+                const SizedBox(width: 8),
+                _filterChip('history', '${state.tr('History', 'ইতিহাস')} (${state.watchHistory.length})'),
               ],
             ),
           ),
           const SizedBox(height: 14),
 
-          if (_filter == 'watch_later') ...[
+          if (_filter == 'history') ...[
+            if (state.watchHistory.isEmpty)
+              _emptyBox(state.tr(
+                'No watch history yet. Videos you play will appear here with resume points.',
+                'এখনো কোনো দেখার ইতিহাস নেই। ভিডিও চালালে resume পয়েন্টসহ এখানে আসবে।',
+              ))
+            else
+              ...state.watchHistory.map((item) {
+                final posMs = state.playbackPositionFor(item.url);
+                final parts = <String>[
+                  if (item.watchedAt.isNotEmpty) item.watchedAt,
+                  if (item.durationSec > 0) formatDuration(item.durationSec),
+                  if (posMs != null && posMs > 0)
+                    '${state.tr('Resume', 'Resume')} ${formatDuration(posMs ~/ 1000)}',
+                ];
+                return Card(
+                  color: const Color(0xFF1F1F24),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(item.thumbnailAsset, width: 64, height: 44, fit: BoxFit.cover),
+                    ),
+                    title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    subtitle: Text(parts.join(' • '), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.grey),
+                      onPressed: () => state.removeWatchHistory(item.url),
+                    ),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      '/player',
+                      arguments: PlayerRouteArgs(
+                        title: item.title,
+                        url: item.url,
+                        thumbnailAsset: item.thumbnailAsset,
+                        durationSec: item.durationSec,
+                        isLocalFile: item.isLocalFile,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+          ] else if (_filter == 'watch_later') ...[
             if (state.watchLater.isEmpty)
               _emptyBox(state.tr('No saved Watch Later videos yet.', 'Watch Later-এ এখনো কিছু সেভ করা হয়নি।'))
             else
@@ -202,14 +320,77 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           ] else if (visibleDownloads.isEmpty) ...[
             _emptyBox(
               state.tr(
-                'No downloads yet. Tap Download on any video or paste a direct MP4/MP3 link above.',
-                'এখনো কোনো ডাউনলোড নেই। যেকোনো ভিডিওতে Download চাপুন অথবা ওপরে সরাসরি MP4/MP3 লিংক দিন।',
+                'No downloads yet. Videos, music and photos you download appear here.',
+                'এখনো কোনো ডাউনলোড নেই। ডাউনলোড করা ভিডিও, মিউজিক ও ছবি এখানে দেখা যাবে।',
               ),
             ),
           ] else ...[
             ...visibleDownloads.map((task) => _buildDownloadCard(context, state, task)),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _myFilesCard(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    Gradient? gradient,
+    Color? color,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A20),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    gradient: gradient,
+                    color: gradient == null ? (color ?? const Color(0xFF23232B)) : null,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF23232B),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.chevron_right, color: Color(0xFFEF4444), size: 18),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

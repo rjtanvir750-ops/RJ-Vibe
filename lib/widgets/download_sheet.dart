@@ -10,6 +10,7 @@ Future<void> showDownloadOptionsSheet(
   required String title,
   required String url,
   String thumbnailAsset = thumbCinema,
+  String? thumbnailUrl,
   int durationSec = 0,
 }) async {
   await showModalBottomSheet(
@@ -23,6 +24,7 @@ Future<void> showDownloadOptionsSheet(
       title: title,
       url: url,
       thumbnailAsset: thumbnailAsset,
+      thumbnailUrl: thumbnailUrl,
       durationSec: durationSec,
     ),
   );
@@ -33,12 +35,14 @@ class _DownloadSheet extends StatefulWidget {
     required this.title,
     required this.url,
     required this.thumbnailAsset,
+    this.thumbnailUrl,
     required this.durationSec,
   });
 
   final String title;
   final String url;
   final String thumbnailAsset;
+  final String? thumbnailUrl;
   final int durationSec;
 
   @override
@@ -96,25 +100,34 @@ class _DownloadSheetState extends State<_DownloadSheet> {
       if (!mounted) return;
       final videos = formats.where((f) => f.kind == YoutubeFormatKind.video).toList();
       YoutubeFormat? preferred;
-      // Honor the quality picked in Download settings (4K -> 2160, etc.);
-      // 60fps variants (e.g. 1080p60, 2160p60) match by prefix too.
-      final pref = _state.preferredQuality.trim();
-      final want = pref == '4K' ? '2160' : (pref.contains('p') ? pref : null);
-      if (want != null) {
-        for (final f in videos) {
-          if (f.label.startsWith(want)) {
-            preferred = f;
-            break;
+      if (_state.autoSelectFormat) {
+        // Honor the quality picked in Download settings (4K -> 2160, etc.);
+        // 60fps variants (e.g. 1080p60, 2160p60) match by prefix too.
+        final pref = _state.preferredQuality.trim();
+        final want = pref == '4K' ? '2160' : (pref.contains('p') ? pref : null);
+        if (want != null) {
+          final matches = videos.where((f) => f.label.startsWith(want)).toList();
+          if (matches.isNotEmpty) {
+            preferred = matches.first;
+            final codec = _state.preferredCodec.toLowerCase();
+            if (codec == 'mp4' || codec == 'webm') {
+              for (final f in matches) {
+                if (f.ext.toLowerCase() == codec) {
+                  preferred = f;
+                  break;
+                }
+              }
+            }
           }
         }
-      }
-      if (preferred == null) {
-        final v720 = videos.where((f) => f.label.startsWith('720')).toList();
-        if (v720.isNotEmpty) preferred = v720.first;
-      }
-      if (preferred == null) {
-        final v1080 = videos.where((f) => f.label.startsWith('1080')).toList();
-        if (v1080.isNotEmpty) preferred = v1080.first;
+        if (preferred == null) {
+          final v720 = videos.where((f) => f.label.startsWith('720')).toList();
+          if (v720.isNotEmpty) preferred = v720.first;
+        }
+        if (preferred == null) {
+          final v1080 = videos.where((f) => f.label.startsWith('1080')).toList();
+          if (v1080.isNotEmpty) preferred = v1080.first;
+        }
       }
       preferred ??= videos.isNotEmpty ? videos.first : formats.first;
       setState(() {
@@ -223,8 +236,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
               ),
               Row(
                 children: [
-                  const Icon(Icons.download_for_offline, color: Color(0xFFEF4444)),
-                  const SizedBox(width: 8),
+                  
                   Expanded(
                     child: Text(
                       state.tr('Download video as', 'ডাউনলোড অপশন'),
@@ -242,17 +254,30 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.asset(
-                      widget.thumbnailAsset,
-                      width: 74,
-                      height: 46,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        width: 74,
-                        height: 46,
-                        color: const Color(0xFF131317),
-                      ),
-                    ),
+                    child: (widget.thumbnailUrl != null && widget.thumbnailUrl!.isNotEmpty)
+                        ? Image.network(
+                            widget.thumbnailUrl!,
+                            width: 74,
+                            height: 46,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Image.asset(
+                              widget.thumbnailAsset,
+                              width: 74,
+                              height: 46,
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : Image.asset(
+                            widget.thumbnailAsset,
+                            width: 74,
+                            height: 46,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              width: 74,
+                              height: 46,
+                              color: const Color(0xFF131317),
+                            ),
+                          ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -297,22 +322,22 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 else if (_error != null)
                   _errorBox(ctx, state)
                 else ...[
+                  if (audioFormats.isNotEmpty) ...[
+                    _sectionTitle(state.tr('Audio & Music', 'অডিও ও মিউজিক'), audioFormats.length),
+                    const SizedBox(height: 8),
+                    ...audioFormats.map((f) => _formatRow(f, state)),
+                    const SizedBox(height: 8),
+                  ],
                   if (videoFormats.isNotEmpty) ...[
                     _sectionTitle(state.tr('Video Quality', 'ভিডিও কোয়ালিটি'), videoFormats.length),
                     const SizedBox(height: 8),
                     ...videoFormats.map((f) => _formatRow(f, state)),
                   ],
-                  if (audioFormats.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    _sectionTitle(state.tr('Audio & Music', 'অডিও ও মিউজিক'), audioFormats.length),
-                    const SizedBox(height: 8),
-                    ...audioFormats.map((f) => _formatRow(f, state)),
-                  ],
                   const SizedBox(height: 8),
                   Text(
                     state.tr(
-                      'Muxed YouTube streams carry both video and audio. Higher resolutions need audio merging, which this build does not do.',
-                      'YouTube-এর একসাথে ভিডিও+অডিও স্ট্রিম ডাউনলোড হবে। বেশি রেজোলিউশনে আলাদা অডিও যোগ করা লাগে, যা এই বিল্ডে নেই।',
+                      'HLS formats download with audio and are converted to a single MP4 automatically.',
+                      'HLS ফরম্যাট অডিওসহ ডাউনলোড হয়ে অটোমেটিক একটা MP4-তে রূপান্তর হবে।',
                     ),
                     style: const TextStyle(fontSize: 11, color: Colors.grey),
                   ),
@@ -397,20 +422,34 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 ),
               ),
               const SizedBox(height: 6),
-              SizedBox(
+              Container(
                 width: double.infinity,
-                height: 50,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFEF4444),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEF4444), Color(0xFFFB923C)],
                   ),
-                  icon: const Icon(Icons.download_rounded, color: Colors.white),
-                  label: Text(
-                    state.tr('Download', 'ডাউনলোড'),
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: (_isYoutube && (_loading || _selected == null)) ? null : _start,
+                    child: Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.download_rounded, color: Colors.white),
+                          const SizedBox(width: 8),
+                          Text(
+                            state.tr('Download', 'ডাউনলোড'),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  onPressed: (_isYoutube && (_loading || _selected == null)) ? null : _start,
                 ),
               ),
             ],
@@ -433,37 +472,111 @@ class _DownloadSheetState extends State<_DownloadSheet> {
   Widget _formatRow(YoutubeFormat f, AppState state) {
     final active = _selected?.tag == f.tag;
     final isAudio = f.kind == YoutubeFormatKind.audio;
+
+    final String badgeTop;
+    final String badgeBottom;
+    final String title;
+    final String tier;
+    final Color tierBg;
+    final Color tierFg;
+
+    if (isAudio) {
+      final codec = f.label.split('•').first.trim();
+      badgeTop = codec.isEmpty ? f.ext.toUpperCase() : codec;
+      badgeBottom = '${f.bitrateKbps}K';
+      title = f.label.replaceAll(' K', 'K');
+      if (f.bitrateKbps >= 256) {
+        tier = 'BEST';
+        tierBg = const Color(0xFF14532D);
+        tierFg = const Color(0xFF4ADE80);
+      } else if (f.bitrateKbps >= 100) {
+        tier = 'FAST';
+        tierBg = const Color(0xFF4A1626);
+        tierFg = const Color(0xFFF9A8D4);
+      } else {
+        tier = 'LITE';
+        tierBg = const Color(0xFF2E1065);
+        tierFg = const Color(0xFFC4B5FD);
+      }
+    } else {
+      final resToken = f.label.split(' ').first;
+      final resNum = int.tryParse(RegExp(r'\d+').firstMatch(resToken)?.group(0) ?? '') ?? 0;
+      badgeTop = resNum >= 2160
+          ? '4K'
+          : resNum >= 1440
+              ? '2K'
+              : resToken.replaceAll('p60', '').replaceAll('p', '');
+      badgeBottom = 'HD';
+      title = resToken;
+      if (resNum >= 2160) {
+        tier = 'BEST';
+        tierBg = const Color(0xFF14532D);
+        tierFg = const Color(0xFF4ADE80);
+      } else if (resNum >= 1080) {
+        tier = 'FHD';
+        tierBg = const Color(0xFF4A1626);
+        tierFg = const Color(0xFFF9A8D4);
+      } else if (resNum >= 720) {
+        tier = 'HD';
+        tierBg = const Color(0xFF172E4D);
+        tierFg = const Color(0xFF93C5FD);
+      } else {
+        tier = 'LITE';
+        tierBg = const Color(0xFF2E1065);
+        tierFg = const Color(0xFFC4B5FD);
+      }
+    }
+
+    final badgeFg = active
+        ? Colors.white
+        : (isAudio ? const Color(0xFFF9A8D4) : const Color(0xFF93C5FD));
+
     return GestureDetector(
       onTap: () => setState(() => _selected = f),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: active ? const Color(0x33EF4444) : const Color(0xFF131317),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? const Color(0xFFEF4444) : Colors.white12),
+          gradient: active
+              ? const LinearGradient(
+                  colors: [Color(0xFF5B1A2E), Color(0xFF431826)],
+                )
+              : null,
+          color: active ? null : const Color(0xFF15151C),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: active ? const Color(0xFFEF4444) : Colors.white10,
+          ),
         ),
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 40,
+              width: 46,
+              height: 44,
               decoration: BoxDecoration(
-                color: isAudio ? const Color(0x33A855F7) : const Color(0x3310B981),
-                borderRadius: BorderRadius.circular(8),
+                gradient: active
+                    ? const LinearGradient(
+                        colors: [Color(0xFFEF4444), Color(0xFFFB923C)],
+                      )
+                    : null,
+                color: active ? null : const Color(0xFF23232B),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    isAudio ? 'AUDIO' : 'VIDEO',
+                    badgeTop,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: badgeFg),
+                  ),
+                  Text(
+                    badgeBottom,
                     style: TextStyle(
                       fontSize: 8,
                       fontWeight: FontWeight.w700,
-                      color: isAudio ? const Color(0xFFC084FC) : const Color(0xFF34D399),
+                      color: badgeFg.withValues(alpha: 0.85),
                     ),
                   ),
-                  Text(f.ext.toUpperCase(), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -472,18 +585,71 @@ class _DownloadSheetState extends State<_DownloadSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(f.label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                  Text(f.note, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: tierBg,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          tier,
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: tierFg),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    f.note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(width: 6),
-            Text(f.sizeText, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            const SizedBox(width: 6),
-            Icon(
-              active ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: active ? const Color(0xFFEF4444) : Colors.grey,
-              size: 20,
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFF26262E),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                f.sizeText,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: active
+                    ? const LinearGradient(
+                        colors: [Color(0xFFEF4444), Color(0xFFFB923C)],
+                      )
+                    : null,
+                border: Border.all(
+                  color: active ? Colors.transparent : Colors.white30,
+                  width: 2,
+                ),
+              ),
+              child: active
+                  ? const Icon(Icons.check, size: 14, color: Colors.white)
+                  : null,
             ),
           ],
         ),

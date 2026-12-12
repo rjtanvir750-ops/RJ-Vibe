@@ -66,12 +66,26 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     final state = _state ?? AppStateScope.of(context);
     final ytId = extractYouTubeId(args.url);
 
+    state.recordWatch(
+      title: args.title,
+      url: args.url,
+      thumbnailAsset: args.thumbnailAsset,
+      durationSec: args.durationSec,
+      isLocalFile: args.isLocalFile,
+    );
+
+    String? resolvedUrl;
     if (!args.isLocalFile && ytId != null) {
-      _isWebMode = true;
       _speed = state.defaultSpeed;
-      _webController = _buildWebController(_youTubeEmbedUrl(ytId, state));
-      if (mounted) setState(() => _initialized = true);
-      return;
+      // Professional playback: native player with the real HLS stream —
+      // no YouTube chrome, no "Open App" button, no embed errors (152).
+      resolvedUrl = await state.youtubeHlsUrl(args.url);
+      if (resolvedUrl == null) {
+        _isWebMode = true;
+        _webController = _buildWebController(_youTubeEmbedUrl(ytId, state));
+        if (mounted) setState(() => _initialized = true);
+        return;
+      }
     }
 
     if (!args.isLocalFile && !isDirectMediaUrl(args.url) && !args.url.startsWith('/')) {
@@ -97,7 +111,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         );
       } else {
         _videoController = VideoPlayerController.networkUrl(
-          Uri.parse(args.url),
+          Uri.parse(resolvedUrl ?? args.url),
           httpHeaders: {
             'User-Agent': _desktopUA,
             'Referer': _refererFor(args.url),
@@ -148,7 +162,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   String _youTubeEmbedUrl(String id, AppState state) {
     final cc = state.autoCaptions ? '1' : '0';
     final lang = state.captionLang.isEmpty ? '' : '&cc_lang_pref=${state.captionLang}';
-    return 'https://www.youtube.com/embed/$id'
+    return 'https://www.youtube-nocookie.com/embed/$id'
         '?autoplay=1&playsinline=1&rel=0&fs=1&modestbranding=1'
         '&hl=en&gl=${state.regionCode}&cc_load_policy=$cc$lang';
   }
@@ -330,7 +344,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 Text(
                   args.isLocalFile
                       ? state.tr('Offline Local Media', 'অফলাইন লোকাল মিডিয়া')
-                      : args.url,
+                      : (Uri.tryParse(args.url)?.host ?? ''),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.grey, fontSize: 12),
@@ -588,24 +602,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   Widget _buildWebActions(AppState state) {
     final ytId = extractYouTubeId(_args!.url);
+    if (ytId == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: [
-          if (ytId != null)
-            OutlinedButton.icon(
-              onPressed: () => _openExternal('https://www.youtube.com/watch?v=$ytId'),
-              icon: const Icon(Icons.smart_display, size: 18),
-              label: Text(state.tr('Open in YouTube', 'ইউটিউবে খুলুন')),
-            ),
-          OutlinedButton.icon(
-            onPressed: () => _openExternal(_args!.url),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: Text(state.tr('Open in Chrome', 'Chrome-এ খুলুন')),
-          ),
-        ],
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () => _openExternal('https://www.youtube.com/watch?v=$ytId'),
+          icon: const Icon(Icons.smart_display_outlined, size: 18),
+          label: Text(state.tr('Watch on YouTube', 'ইউটিউবে দেখুন')),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
+        ),
       ),
     );
   }
