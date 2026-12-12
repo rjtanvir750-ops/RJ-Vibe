@@ -689,7 +689,9 @@ class AppState extends ChangeNotifier {
   /// extraction works on signed-in pages (e.g. Facebook/Instagram).
   Future<String?> _browserCookieHeader(String url) async {
     try {
-      final cookies = await WebViewCookieManager().getCookiesForDomain(url);
+      final uri = Uri.tryParse(url);
+      if (uri == null) return null;
+      final cookies = await WebViewCookieManager().getCookies(domain: uri);
       if (cookies.isEmpty) return null;
       return cookies.map((c) => '${c.name}=${c.value}').join('; ');
     } catch (_) {
