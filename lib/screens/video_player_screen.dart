@@ -198,6 +198,28 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Tries real Android system PiP (the native MainActivity channel);
+  /// falls back to the in-app floating mini player when unavailable.
+  Future<void> _enterSystemPipOrMini(AppState state) async {
+    final args = _args;
+    if (args == null) return;
+    var pipOk = false;
+    try {
+      final ok = await const MethodChannel('rjvibe/pip').invokeMethod<bool>('enterPip');
+      pipOk = ok ?? false;
+    } catch (_) {
+      pipOk = false;
+    }
+    if (pipOk || !mounted) return;
+    state.startMiniPlayer(
+      title: args.title,
+      url: args.url,
+      isLocalFile: args.isLocalFile,
+      positionMs: _videoController?.value.position.inMilliseconds ?? 0,
+    );
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   void dispose() {
     _state?.savePlaybackPosition(
@@ -347,20 +369,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   () => setState(() => _audioOnly = !_audioOnly),
                   isPrimary: _audioOnly,
                 ),
-              if (!_isWebMode && state.pipMode)
+              if (!_isWebMode && !_audioOnly && state.pipMode)
                 _actionBtn(
                   Icons.picture_in_picture_alt,
-                  state.tr('Mini player', 'মিনি প্লেয়ার'),
-                  () {
-                    state.startMiniPlayer(
-                      title: args.title,
-                      url: args.url,
-                      isLocalFile: args.isLocalFile,
-                      positionMs:
-                          _videoController?.value.position.inMilliseconds ?? 0,
-                    );
-                    Navigator.pop(context);
-                  },
+                  state.tr('PiP', 'পিআইপি'),
+                  () => _enterSystemPipOrMini(state),
                 ),
               if (!args.isLocalFile)
                 _actionBtn(

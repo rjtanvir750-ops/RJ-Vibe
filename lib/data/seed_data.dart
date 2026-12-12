@@ -255,6 +255,17 @@ const List<String> adTrackerDomains = [
   'pubmatic.com',
   'scorecardresearch.com',
   'quantserve.com',
+  'googletagmanager.com',
+  'google-analytics.com',
+  'amazon-adsystem.com',
+  'adsrvr.org',
+  'moatads.com',
+  'bat.bing.com',
+  'ads-twitter.com',
+  'static.ads-twitter.com',
+  'adshopper.net',
+  'exoclick.com',
+  'trafficjunky.com',
 ];
 
 const List<SiteAccount> defaultSiteAccounts = [

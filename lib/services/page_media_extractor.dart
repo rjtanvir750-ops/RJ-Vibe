@@ -38,6 +38,20 @@ class PageMediaExtractor {
     caseSensitive: false,
   );
 
+  /// Same meta tag with attributes in the other order (content first),
+  /// plus the Twitter/X player stream tag.
+  static final RegExp _ogVideoRev = RegExp(
+    r'''<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:video(?::url|:secure_url)?|twitter:player:stream)["']''',
+    caseSensitive: false,
+  );
+
+  /// JSON-embedded direct-play URLs (TikTok downloadAddr/playAddr,
+  /// schema.org contentUrl, and similar site/player payloads).
+  static final RegExp _jsonVideoKey = RegExp(
+    r'''"(?:downloadAddr|playAddr|contentUrl|videoUrl|streamUrl|download_url|hdUrl|srcUrl)"\s*:\s*"(https?://[^"]+)"''',
+    caseSensitive: false,
+  );
+
   static final RegExp _title = RegExp(
     r'''<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']''',
     caseSensitive: false,
@@ -67,38 +81,60 @@ class PageMediaExtractor {
     if (html.isEmpty) return null;
     final normalized = _unescape(html);
 
-    final candidates = <String>[];
-    for (final match in _ogVideo.allMatches(normalized)) {
-      candidates.add(match.group(1)!);
-    }
-    for (final match in _videoExt.allMatches(normalized)) {
-      candidates.add(match.group(1)!);
-    }
-    for (final match in _relativeExt.allMatches(normalized)) {
-      candidates.add(match.group(1)!);
-    }
-
-    final resolved = <String>[];
-    for (final raw in candidates) {
+    final baseUri = uri;
+    String? resolveOne(String raw) {
       var value = raw.trim();
-      if (value.isEmpty) continue;
-      if (value.startsWith('//')) value = '${uri.scheme}:$value';
-      if (value.startsWith('blob:') || value.startsWith('data:')) continue;
-      final absolute = uri.resolve(value).toString();
-      if (!absolute.startsWith('http')) continue;
-      if (!resolved.contains(absolute)) resolved.add(absolute);
+      if (value.isEmpty) return null;
+      if (value.startsWith('//')) value = '${baseUri.scheme}:$value';
+      if (value.startsWith('blob:') || value.startsWith('data:')) return null;
+      final absolute = baseUri.resolve(value).toString();
+      if (!absolute.startsWith('http')) return null;
+      return absolute;
     }
 
-    if (resolved.isEmpty) return null;
+    List<String> resolveAll(Iterable<String> raws) {
+      final out = <String>[];
+      for (final raw in raws) {
+        final resolved = resolveOne(raw);
+        if (resolved != null && !out.contains(resolved)) out.add(resolved);
+      }
+      return out;
+    }
 
-    final hls = resolved.where((u) => _extOf(u) == 'm3u8').toList();
-    final direct = resolved.where((u) => _extOf(u) != 'm3u8').toList();
-    final chosen = hls.isNotEmpty
-        ? hls.first
-        : direct.firstWhere(
-            (u) => _extOf(u) == 'mp4' || _extOf(u) == 'm4v',
-            orElse: () => direct.first,
-          );
+    // Priority: JSON-embedded direct-play URLs (TikTok/Facebook players),
+    // then og:video meta tags (both attribute orders), then any media
+    // URL found anywhere in the page (absolute or relative).
+    final priority = resolveAll(
+      _jsonVideoKey.allMatches(normalized).map((m) => m.group(1)!),
+    );
+    final og = resolveAll([
+      for (final m in _ogVideo.allMatches(normalized)) m.group(1)!,
+      for (final m in _ogVideoRev.allMatches(normalized)) m.group(1)!,
+    ]);
+    final rest = resolveAll([
+      for (final m in _videoExt.allMatches(normalized)) m.group(1)!,
+      for (final m in _relativeExt.allMatches(normalized)) m.group(1)!,
+    ]);
+
+    if (priority.isEmpty && og.isEmpty && rest.isEmpty) return null;
+
+    final String chosen;
+    if (priority.isNotEmpty) {
+      // A direct MP4 from the player payload beats everything else.
+      chosen = priority.firstWhere(
+        (u) => _extOf(u) == 'mp4' || _extOf(u) == 'm4v',
+        orElse: () => priority.first,
+      );
+    } else {
+      final pool = [...og, ...rest];
+      final hlsPool = pool.where((u) => _extOf(u) == 'm3u8').toList();
+      chosen = hlsPool.isNotEmpty
+          ? hlsPool.first
+          : pool.firstWhere(
+              (u) => _extOf(u) == 'mp4' || _extOf(u) == 'm4v',
+              orElse: () => pool.first,
+            );
+    }
 
     String? pageTitle;
     final titleMatch = _title.firstMatch(normalized);

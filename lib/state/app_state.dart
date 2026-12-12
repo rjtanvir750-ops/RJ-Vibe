@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
 import '../services/hls_downloader.dart';
+import '../services/media_converter.dart';
 import '../services/page_media_extractor.dart';
 import '../services/youtube_service.dart';
 import '../utils/formatters.dart';
@@ -75,6 +76,7 @@ class AppState extends ChangeNotifier {
   final Map<String, CancelToken> _cancelTokens = {};
   final Set<String> _cancelledIds = {};
   final YoutubeService _youtube = YoutubeService();
+  final MediaConverter _converter = MediaConverter();
   late final HlsDownloader _hls = HlsDownloader(_dio);
   late final PageMediaExtractor _extractor = PageMediaExtractor(_dio);
   bool _initialized = false;
@@ -880,6 +882,8 @@ class AppState extends ChangeNotifier {
         persist: true,
       );
 
+      await _tryRemuxToMp4(task);
+
       if (downloadCaptions) {
         await _youtube.downloadCaptions(
           urlOrId: task.url,
@@ -899,6 +903,23 @@ class AppState extends ChangeNotifier {
     } finally {
       _cancelledIds.remove(task.id);
     }
+  }
+
+  /// After an HLS download finishes as .ts, remux it into a single .mp4
+  /// (stream copy via FFmpegKit, no re-encode). Keeps the .ts when the
+  /// conversion is not possible on the device.
+  Future<void> _tryRemuxToMp4(DownloadTask task) async {
+    if (!task.filePath.toLowerCase().endsWith('.ts')) return;
+    final mp4 = await _converter.remuxTsToMp4(task.filePath);
+    if (mp4 == null) return;
+    try {
+      await File(task.filePath).delete();
+    } catch (_) {}
+    _updateTask(
+      task.id,
+      (t) => t.copyWith(filePath: mp4, format: 'MP4'),
+      persist: true,
+    );
   }
 
   Future<void> _downloadHlsStream(DownloadTask task) async {
@@ -948,6 +969,7 @@ class AppState extends ChangeNotifier {
         ),
         persist: true,
       );
+      await _tryRemuxToMp4(task);
     } catch (e) {
       _updateTask(
         task.id,

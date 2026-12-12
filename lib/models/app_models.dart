@@ -89,6 +89,7 @@ class DownloadTask {
 
   DownloadTask copyWith({
     String? filePath,
+    String? format,
     int? totalBytes,
     int? downloadedBytes,
     double? progress,
@@ -104,7 +105,7 @@ class DownloadTask {
       filePath: filePath ?? this.filePath,
       thumbnailAsset: thumbnailAsset,
       quality: quality,
-      format: format,
+      format: format ?? this.format,
       totalBytes: totalBytes ?? this.totalBytes,
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       progress: progress ?? this.progress,
