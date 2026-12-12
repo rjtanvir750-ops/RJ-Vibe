@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
@@ -64,6 +66,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadFreshVideos(AppState state) async {
+    // Widget tests run with fake async timers; skip the network fetch
+    // there so no timers are left pending after the test.
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
     final topic = _freshTopics[_topicIndex % _freshTopics.length];
     if (mounted) setState(() => _freshLoading = true);
     try {
