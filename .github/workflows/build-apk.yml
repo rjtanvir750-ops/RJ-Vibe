@@ -49,7 +49,7 @@ jobs:
           sp = 'android/settings.gradle.kts'
           st = open(sp).read()
           if 'chaquo' not in st:
-              st = st.replace('plugins {', 'plugins {\n    id("com.chaquo.python") version "17.0.1" apply false', 1)
+              st = st.replace('plugins {', 'plugins {\n    id("com.chaquo.python") version "16.1.0" apply false', 1)
               open(sp, 'w').write(st)
           # app build.gradle.kts: apply plugin, arm64 only, chaquo config
           ap = 'android/app/build.gradle.kts'
