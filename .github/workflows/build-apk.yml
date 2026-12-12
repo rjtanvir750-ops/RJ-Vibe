@@ -63,7 +63,7 @@ jobs:
           open(ap, 'w').write(at)
           PYEOF2
           sed -i 's/^#\{0,1\}android.newDsl=.*/android.newDsl=false/' android/gradle.properties; echo "android.newDsl=false" >> android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_BEGIN"; cat android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_END"; sed -n '1,20p' android/app/build.gradle.kts
-          sed -i -E 's/id\("com.android.application"\) version "[^"]+"/id("com.android.application") version "8.12.0"/' android/settings.gradle.kts android/build.gradle.kts
+          sed -i -E 's/id\("com.android.application"\) version "[^"]+"/id("com.android.application") version "8.11.2"/' android/settings.gradle.kts android/build.gradle.kts
           sed -i -E 's#gradle-[0-9.]+-(bin|all)#gradle-8.13-bin#' android/gradle/wrapper/gradle-wrapper.properties
           grep -n "com.android.application" android/settings.gradle.kts android/build.gradle.kts; grep distributionUrl android/gradle/wrapper/gradle-wrapper.properties
 
