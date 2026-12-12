@@ -15,6 +15,17 @@ class DownloadSettingsScreen extends StatefulWidget {
 class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
   final TextEditingController _serverCtrl = TextEditingController();
   bool _syncedText = false;
+  bool _allFilesGranted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final state = AppStateScope.of(context);
+      final granted = await state.isAllFilesAccessGranted();
+      if (mounted) setState(() => _allFilesGranted = granted);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -293,9 +304,21 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               icon: Icons.folder_outlined,
               iconBg: const Color(0xFF4A2E10),
               title: state.tr('Download path', 'ডাউনলোড পাথ'),
-              subtitle: state.tr('Internal · RJ Vibe folder', 'ইন্টারনাল · RJ Vibe ফোল্ডার'),
-              value: state.tr('Internal', 'ইন্টারনাল'),
-              onTap: () => _showDownloadPath(state),
+              subtitle: _allFilesGranted
+                  ? state.tr('Public Download/RJ Vibe folder', 'পাবলিক Download/RJ Vibe ফোল্ডার')
+                  : state.tr('Tap to allow the public Download folder', 'পাবলিক Download ফোল্ডারের অনুমতি দিতে ট্যাপ করুন'),
+              value: _allFilesGranted
+                  ? state.tr('Granted', 'অনুমতি আছে')
+                  : state.tr('Internal', 'ইন্টারনাল'),
+              onTap: () async {
+                if (_allFilesGranted) {
+                  _showDownloadPath(state);
+                } else {
+                  await state.openAllFilesAccessSettings();
+                  final granted = await state.isAllFilesAccessGranted();
+                  if (mounted) setState(() => _allFilesGranted = granted);
+                }
+              },
             ),
           ]),
           _sectionHeader(state.tr('NETWORK', 'নেটওয়ার্ক')),

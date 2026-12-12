@@ -48,13 +48,19 @@ class PageMediaExtractor {
   /// JSON-embedded direct-play URLs (TikTok downloadAddr/playAddr,
   /// schema.org contentUrl, and similar site/player payloads).
   static final RegExp _jsonVideoKey = RegExp(
-    r'''"(?:downloadAddr|playAddr|contentUrl|videoUrl|streamUrl|download_url|hdUrl|srcUrl)"\s*:\s*"(https?://[^"]+)"''',
+    r'''"(?:downloadAddr|playAddr|contentUrl|videoUrl|video_url|streamUrl|download_url|hdUrl|hd_url|srcUrl)"\s*:\s*"(https?://[^"]+)"''',
     caseSensitive: false,
   );
 
   /// Direct X/Twitter media files (video.twimg.com mp4/m3u8 links).
   static final RegExp _twimgVideo = RegExp(
     r'''(https?://video\.twimg\.com/[^\s"'<>\\]+)''',
+    caseSensitive: false,
+  );
+
+  /// Facebook HD direct links inside page JSON.
+  static final RegExp _fbHd = RegExp(
+    r'''"(?:browser_native_hd_url|hd_url|hdSrc)"\s*:\s*"(https?://[^"]+)"''',
     caseSensitive: false,
   );
 
@@ -69,6 +75,17 @@ class PageMediaExtractor {
   Future<ExtractedMedia?> extract(String pageUrl, {String? cookieHeader}) async {
     final uri = Uri.tryParse(pageUrl);
     if (uri == null || !uri.hasScheme) return null;
+
+    final host = uri.host.toLowerCase();
+    try {
+      if (host.contains('vimeo.com') && !host.contains('player.vimeo.com')) {
+        final vm = await _extractVimeo(uri, cookieHeader);
+        if (vm != null) return vm;
+      } else if (host.contains('dailymotion.com') || host.contains('dai.ly')) {
+        final dm = await _extractDailymotion(uri, cookieHeader);
+        if (dm != null) return dm;
+      }
+    } catch (_) {}
 
     String html;
     try {
@@ -120,6 +137,7 @@ class PageMediaExtractor {
       for (final m in _twimgVideo.allMatches(normalized))
         if (m.group(1)!.contains('.mp4') || m.group(1)!.contains('.m3u8'))
           m.group(1)!,
+      for (final m in _fbHd.allMatches(normalized)) m.group(1)!,
       for (final m in _jsonVideoKey.allMatches(normalized)) m.group(1)!,
     ]);
     final og = resolveAll([
@@ -162,6 +180,112 @@ class PageMediaExtractor {
       url: chosen,
       isHls: _extOf(chosen) == 'm3u8',
       title: pageTitle,
+    );
+  }
+
+  Map<String, String> _headersWithCookie(String? cookieHeader) {
+    return {
+      'User-Agent':
+          'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+      if (cookieHeader != null && cookieHeader.isNotEmpty)
+        'Cookie': cookieHeader,
+    };
+  }
+
+  Future<ExtractedMedia?> _extractVimeo(Uri uri, String? cookieHeader) async {
+    String? id;
+    for (final seg in uri.pathSegments.reversed) {
+      if (RegExp(r'^\d+$').hasMatch(seg)) {
+        id = seg;
+        break;
+      }
+    }
+    if (id == null) return null;
+    final res = await _dio.get<dynamic>(
+      'https://player.vimeo.com/video/$id/config',
+      options: Options(
+        responseType: ResponseType.json,
+        headers: _headersWithCookie(cookieHeader),
+        validateStatus: (code) => code != null && code < 500,
+      ),
+    );
+    final data = res.data;
+    if (data is! Map) return null;
+    final request = data['request'];
+    if (request is! Map) return null;
+    final files = request['files'];
+    if (files is! Map) return null;
+    final progressive = files['progressive'];
+    if (progressive is! List || progressive.isEmpty) return null;
+
+    Map? best;
+    var bestScore = -1;
+    for (final f in progressive) {
+      if (f is! Map) continue;
+      final url = f['url']?.toString();
+      if (url == null || url.isEmpty) continue;
+      final score = (((f['width'] as num?)?.toInt() ?? 0) * 100000) +
+          ((f['bitrate'] as num?)?.toInt() ?? 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = f;
+      }
+    }
+    if (best == null) return null;
+    final video = data['video'];
+    return ExtractedMedia(
+      url: best['url'].toString(),
+      isHls: false,
+      title: video is Map ? video['title']?.toString() : null,
+    );
+  }
+
+  Future<ExtractedMedia?> _extractDailymotion(
+    Uri uri,
+    String? cookieHeader,
+  ) async {
+    String? id;
+    for (final seg in uri.pathSegments) {
+      if (seg.startsWith('video/')) {
+        id = seg.substring(6);
+        break;
+      }
+    }
+    if (id == null) {
+      for (final seg in uri.pathSegments.reversed) {
+        if (seg.isNotEmpty) {
+          id = seg;
+          break;
+        }
+      }
+    }
+    if (id == null || id.isEmpty) return null;
+    final res = await _dio.get<dynamic>(
+      'https://www.dailymotion.com/player/metadata/video/$id',
+      options: Options(
+        responseType: ResponseType.json,
+        headers: _headersWithCookie(cookieHeader),
+        validateStatus: (code) => code != null && code < 500,
+      ),
+    );
+    final data = res.data;
+    if (data is! Map) return null;
+    final qualities = data['qualities'];
+    String? picked;
+    if (qualities is Map) {
+      for (final key in ['2160', '1440', '1080', '720', '480', '360', '240']) {
+        final v = qualities[key];
+        if (v is List && v.isNotEmpty && v.first is Map) {
+          picked = (v.first as Map)['url']?.toString();
+          if (picked != null && picked.isNotEmpty) break;
+        }
+      }
+    }
+    if (picked == null || picked.isEmpty) return null;
+    return ExtractedMedia(
+      url: picked,
+      isHls: picked.contains('.m3u8'),
+      title: data['title']?.toString(),
     );
   }
 

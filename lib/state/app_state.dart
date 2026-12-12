@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -89,6 +90,12 @@ class AppState extends ChangeNotifier {
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
   bool _notificationsReady = false;
+  static const MethodChannel _dlServiceChannel =
+      MethodChannel('rjvibe/downloadService');
+  static const MethodChannel _storageChannel =
+      MethodChannel('rjvibe/storage');
+  bool _dlServiceRunning = false;
+  int _lastServiceSyncMs = 0;
   late final HlsDownloader _hls = HlsDownloader(_dio);
   late final PageMediaExtractor _extractor = PageMediaExtractor(_dio);
   bool _initialized = false;
@@ -755,6 +762,13 @@ class AppState extends ChangeNotifier {
   // Downloads
   // ---------------------------------------------------------------------------
   Future<Directory> downloadsDirectory() async {
+    if (await isAllFilesAccessGranted()) {
+      final pub = Directory('/storage/emulated/0/Download/RJ Vibe');
+      try {
+        if (!await pub.exists()) await pub.create(recursive: true);
+        return pub;
+      } catch (_) {}
+    }
     Directory? base;
     try {
       base = await getExternalStorageDirectory();
@@ -922,6 +936,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     if (!overLimit) _launchTask(task);
+    unawaited(_syncDownloadService());
     return DownloadStartOutcome.started;
   }
 
@@ -982,6 +997,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     if (!overLimit) _launchTask(task);
+    unawaited(_syncDownloadService());
     return DownloadStartOutcome.started;
   }
 
@@ -1430,6 +1446,63 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Keeps the native foreground download service in sync: starts it
+  /// while anything is downloading/queued so downloads continue with the
+  /// app in the background, updates its progress notification, and stops
+  /// it when the queue empties. Best-effort (missing plugin in tests).
+  Future<void> _syncDownloadService() async {
+    try {
+      final active = downloads
+          .where(
+            (d) =>
+                d.status == DownloadStatus.downloading ||
+                d.status == DownloadStatus.queued,
+          )
+          .toList();
+      if (active.isEmpty) {
+        if (_dlServiceRunning) {
+          _dlServiceRunning = false;
+          await _dlServiceChannel.invokeMethod<dynamic>('stop');
+        }
+        return;
+      }
+      final first = active.first;
+      final pct = first.progress > 0 ? (first.progress * 100).round() : -1;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (!_dlServiceRunning) {
+        _dlServiceRunning = true;
+        _lastServiceSyncMs = nowMs;
+        await _dlServiceChannel.invokeMethod<dynamic>('start', {
+          'title': 'RJ Vibe downloading',
+          'text': first.title,
+          'progress': pct,
+        });
+      } else if (nowMs - _lastServiceSyncMs > 1000) {
+        _lastServiceSyncMs = nowMs;
+        await _dlServiceChannel.invokeMethod<dynamic>('update', {
+          'title': 'RJ Vibe downloading',
+          'text': first.title,
+          'progress': pct,
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<bool> isAllFilesAccessGranted() async {
+    try {
+      return await _storageChannel.invokeMethod<bool>('isAllFilesGranted') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> openAllFilesAccessSettings() async {
+    try {
+      await _storageChannel.invokeMethod<dynamic>('openAllFilesSettings');
+    } catch (_) {}
+  }
+
   void _launchTask(DownloadTask task) {
     switch (task.source) {
       case 'youtube':
@@ -1492,6 +1565,7 @@ class AppState extends ChangeNotifier {
             downloads[idx].status == DownloadStatus.paused)) {
       _pumpQueue();
     }
+    unawaited(_syncDownloadService());
     if (persist) {
       _saveList(_kDownloads, downloads, (d) => d.toJson());
     }
