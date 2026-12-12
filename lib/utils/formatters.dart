@@ -1,0 +1,69 @@
+import 'package:flutter/material.dart';
+
+String formatDuration(int seconds) {
+  if (seconds <= 0) return '0:00';
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600) ~/ 60;
+  final s = seconds % 60;
+  if (h > 0) {
+    return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+  return '$m:${s.toString().padLeft(2, '0')}';
+}
+
+String formatBytes(int bytes) {
+  if (bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  double size = bytes.toDouble();
+  int unitIndex = 0;
+  while (size >= 1024 && unitIndex < units.length - 1) {
+    size /= 1024;
+    unitIndex++;
+  }
+  final decimals = unitIndex >= 2 ? 1 : 0;
+  return '${size.toStringAsFixed(decimals)} ${units[unitIndex]}';
+}
+
+bool isDirectMediaUrl(String url) {
+  final lower = url.toLowerCase().split('?').first;
+  return lower.endsWith('.mp4') ||
+      lower.endsWith('.mp3') ||
+      lower.endsWith('.m4a') ||
+      lower.endsWith('.webm') ||
+      lower.endsWith('.mov') ||
+      lower.endsWith('.m3u8') ||
+      lower.endsWith('.aac') ||
+      lower.endsWith('.wav');
+}
+
+String? extractYouTubeId(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return null;
+  final host = uri.host.toLowerCase();
+  if (host.contains('youtu.be')) {
+    return uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+  }
+  if (host.contains('youtube.com')) {
+    if (uri.pathSegments.contains('shorts') && uri.pathSegments.length >= 2) {
+      return uri.pathSegments.last;
+    }
+    if (uri.pathSegments.contains('embed') && uri.pathSegments.length >= 2) {
+      return uri.pathSegments.last;
+    }
+    return uri.queryParameters['v'];
+  }
+  return null;
+}
+
+void showAppSnackBar(BuildContext context, String message, {bool isError = false}) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(message, style: const TextStyle(color: Colors.white)),
+      backgroundColor: isError ? const Color(0xFFB91C1C) : const Color(0xFF27272E),
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 2),
+    ),
+  );
+}

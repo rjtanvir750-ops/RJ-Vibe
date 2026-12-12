@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'screens/browser_screen.dart';
+import 'screens/downloads_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/private_vault_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/splash_screen.dart';
+import 'screens/sub_screens.dart';
+import 'screens/video_player_screen.dart';
+import 'state/app_state.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const RJVibeApp());
+}
+
+class RJVibeApp extends StatefulWidget {
+  const RJVibeApp({super.key});
+
+  @override
+  State<RJVibeApp> createState() => _RJVibeAppState();
+}
+
+class _RJVibeAppState extends State<RJVibeApp> {
+  final AppState _appState = AppState();
+
+  @override
+  void dispose() {
+    _appState.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppStateScope(
+      appState: _appState,
+      child: MaterialApp(
+        title: 'RJ Vibe',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: const Color(0xFF131317),
+          primaryColor: const Color(0xFFEF4444),
+          colorScheme: const ColorScheme.dark(
+            primary: Color(0xFFEF4444),
+            surface: Color(0xFF131317),
+            surfaceContainer: Color(0xFF1F1F24),
+            onSurface: Colors.white,
+          ),
+          textTheme: GoogleFonts.plusJakartaSansTextTheme(
+            ThemeData.dark().textTheme,
+          ),
+          useMaterial3: true,
+        ),
+        initialRoute: '/',
+        routes: {
+          '/': (context) => const SplashScreen(),
+          '/main': (context) => const MainNavigationShell(),
+          '/player': (context) => const VideoPlayerScreen(),
+          '/vault': (context) => const PrivateVaultScreen(),
+          '/profile': (context) => const ProfileScreen(),
+          '/download-settings': (context) => const DownloadSettingsScreen(),
+          '/player-settings': (context) => const PlayerSettingsScreen(),
+          '/notifications': (context) => const NotificationsScreen(),
+          '/adblock-dns': (context) => const AdBlockDnsScreen(),
+          '/site-directory': (context) => const SiteDirectoryScreen(),
+          '/ai-models': (context) => const AIModelsDirectoryScreen(),
+        },
+      ),
+    );
+  }
+}
+
+class MainNavigationShell extends StatelessWidget {
+  const MainNavigationShell({super.key});
+
+  static const List<Widget> _screens = [
+    HomeScreen(),
+    DownloadsScreen(),
+    BrowserScreen(),
+    SettingsScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppStateScope.of(context);
+    final selectedIndex = state.currentTabIndex;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: selectedIndex,
+            children: _screens,
+          ),
+          Positioned(
+            bottom: 16,
+            left: 16,
+            right: 16,
+            child: Container(
+              height: 64,
+              decoration: BoxDecoration(
+                color: const Color(0xF21F1F24),
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _navItem(state, Icons.home_rounded, state.tr('Home', 'হোম'), 0),
+                  _navItem(
+                    state,
+                    Icons.download_rounded,
+                    state.tr('Downloads', 'ডাউনলোড'),
+                    1,
+                    badgeCount: state.activeDownloadCount,
+                  ),
+                  _navItem(state, Icons.public_rounded, state.tr('Browser', 'ব্রাউজার'), 2),
+                  _navItem(state, Icons.settings_rounded, state.tr('Settings', 'সেটিংস'), 3),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _navItem(
+    AppState state,
+    IconData icon,
+    String label,
+    int index, {
+    int badgeCount = 0,
+  }) {
+    final isSelected = state.currentTabIndex == index;
+    return GestureDetector(
+      onTap: () => state.setTab(index),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF39393D) : Colors.transparent,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: isSelected ? const Color(0xFFEF4444) : Colors.grey, size: 22),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isSelected ? Colors.white : Colors.grey,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
+            if (badgeCount > 0)
+              Positioned(
+                top: -4,
+                right: -6,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+                  child: Text(
+                    '$badgeCount',
+                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,555 @@
+import 'package:flutter/material.dart';
+import '../data/seed_data.dart';
+import '../models/app_models.dart';
+import '../state/app_state.dart';
+import '../utils/formatters.dart';
+import '../widgets/download_sheet.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _selectedCategory = 0;
+  bool _showSearch = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<MediaItem> _filteredItems() {
+    final selectedCatId = feedCategories[_selectedCategory].id;
+    final q = _searchQuery.trim().toLowerCase();
+
+    return homeFeedItems.where((item) {
+      final matchesCat = selectedCatId == 'for_you' || item.category == selectedCatId;
+      final matchesQuery = q.isEmpty ||
+          item.title.toLowerCase().contains(q) ||
+          item.channel.toLowerCase().contains(q) ||
+          item.category.toLowerCase().contains(q);
+      return matchesCat && matchesQuery;
+    }).toList();
+  }
+
+  void _openPlayer(BuildContext context, MediaItem item) {
+    Navigator.pushNamed(
+      context,
+      '/player',
+      arguments: PlayerRouteArgs(
+        title: item.title,
+        url: item.playableUrl,
+        thumbnailAsset: item.thumbnailAsset,
+        durationSec: item.durationSec,
+      ),
+    );
+  }
+
+  void _handleSearchOrUrlSubmit(BuildContext context, AppState state, String raw) {
+    final val = raw.trim();
+    if (val.isEmpty) return;
+    if (val.startsWith('http://') || val.startsWith('https://')) {
+      if (isDirectMediaUrl(val)) {
+        Navigator.pushNamed(
+          context,
+          '/player',
+          arguments: PlayerRouteArgs(title: 'Direct Stream', url: val),
+        );
+      } else {
+        state.openInAppBrowser(val);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppStateScope.of(context);
+    final filtered = _filteredItems();
+    final directClips = homeFeedItems.where((e) => e.directStreamUrl != null).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF131317),
+        elevation: 0,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 8),
+            const Text('RJ Vibe', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: state.tr('Search or Paste URL', 'খুঁজুন বা লিংক দিন'),
+            icon: Icon(_showSearch ? Icons.close : Icons.search),
+            onPressed: () {
+              setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) {
+                  _searchController.clear();
+                  _searchQuery = '';
+                }
+              });
+            },
+          ),
+          IconButton(
+            tooltip: state.tr('Switch Language', 'ভাষা পরিবর্তন'),
+            icon: Text(
+              state.language == 'bn' ? 'বাং' : 'EN',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFEF4444)),
+            ),
+            onPressed: () => state.setLanguage(state.language == 'bn' ? 'en' : 'bn'),
+          ),
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton(
+                tooltip: state.tr('Downloads', 'ডাউনলোড'),
+                icon: const Icon(Icons.download_outlined),
+                onPressed: () => state.setTab(1),
+              ),
+              if (state.activeDownloadCount > 0)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+                    child: Text(
+                      '${state.activeDownloadCount}',
+                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          IconButton(
+            tooltip: state.tr('Profile & Accounts', 'প্রোফাইল'),
+            icon: const Icon(Icons.person_outline),
+            onPressed: () => Navigator.pushNamed(context, '/profile'),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 110),
+        children: [
+          if (_showSearch)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                onSubmitted: (v) => _handleSearchOrUrlSubmit(context, state, v),
+                decoration: InputDecoration(
+                  hintText: state.tr('Search videos or paste URL...', 'ভিডিও খুঁজুন বা লিংক পেস্ট করুন...'),
+                  prefixIcon: const Icon(Icons.search, color: Color(0xFFEF4444)),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: const Color(0xFF1F1F24),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+
+          // 12 Media Categories
+          SizedBox(
+            height: 48,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              itemCount: feedCategories.length,
+              itemBuilder: (context, index) {
+                final cat = feedCategories[index];
+                final isSelected = _selectedCategory == index;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedCategory = index),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: isSelected ? Colors.white : const Color(0xFF1F1F24),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(cat.icon, size: 16, color: isSelected ? Colors.black : cat.color),
+                        const SizedBox(width: 6),
+                        Text(
+                          cat.name,
+                          style: TextStyle(
+                            color: isSelected ? Colors.black : Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          // Quick Tools Row (AI Models, 100+ Sites, Private Vault)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Row(
+              children: [
+                _quickTile(
+                  context,
+                  icon: Icons.auto_awesome,
+                  color: Colors.amber,
+                  label: state.tr('50 AI Models', '৫০টি AI মডেল'),
+                  onTap: () => Navigator.pushNamed(context, '/ai-models'),
+                ),
+                const SizedBox(width: 8),
+                _quickTile(
+                  context,
+                  icon: Icons.public,
+                  color: const Color(0xFFEF4444),
+                  label: state.tr('100+ Portals', '১০০+ সাইট'),
+                  onTap: () => Navigator.pushNamed(context, '/site-directory'),
+                ),
+                const SizedBox(width: 8),
+                _quickTile(
+                  context,
+                  icon: Icons.lock_outline,
+                  color: Colors.greenAccent,
+                  label: state.tr('Vault', 'ভল্ট'),
+                  onTap: () => Navigator.pushNamed(context, '/vault'),
+                ),
+              ],
+            ),
+          ),
+
+          // Instant Direct-Play Cinema Row
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  state.tr('Instant Stream & Download', 'তাৎক্ষণিক স্ট্রিম ও ডাউনলোড'),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+                GestureDetector(
+                  onTap: () => Navigator.pushNamed(context, '/site-directory'),
+                  child: Text(
+                    state.tr('Explore Sites >', 'সব সাইট >'),
+                    style: const TextStyle(color: Color(0xFFEF4444), fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 192,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              itemCount: directClips.length,
+              itemBuilder: (context, i) {
+                final item = directClips[i];
+                return GestureDetector(
+                  onTap: () => _openPlayer(context, item),
+                  child: Container(
+                    width: 158,
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1F1F24),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ClipRRect(
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                                child: Image.asset(item.thumbnailAsset, fit: BoxFit.cover),
+                              ),
+                              const Center(
+                                child: CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: Color(0xCCEF4444),
+                                  child: Icon(Icons.play_arrow_rounded, color: Colors.white),
+                                ),
+                              ),
+                              Positioned(
+                                bottom: 6,
+                                right: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black87,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    formatDuration(item.durationSec),
+                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${item.channel} • ${item.quality}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          // Main Filtered Feed
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  feedCategories[_selectedCategory].name,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  '${filtered.length} ${state.tr('items', 'টি আইটেম')}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+          if (filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  state.tr('No matching items found.', 'কোনো মিল পাওয়া যায়নি।'),
+                  style: const TextStyle(color: Colors.grey),
+                ),
+              ),
+            )
+          else
+            ...filtered.map((item) {
+              final saved = state.isSavedWatchLater(item.url);
+              return GestureDetector(
+                onTap: () => _openPlayer(context, item),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F1F24),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: Column(
+                    children: [
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                            child: AspectRatio(
+                              aspectRatio: 16 / 9,
+                              child: Image.asset(item.thumbnailAsset, fit: BoxFit.cover, width: double.infinity),
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.transparent, Color(0x99000000)],
+                                ),
+                              ),
+                              child: const Center(
+                                child: CircleAvatar(
+                                  radius: 26,
+                                  backgroundColor: Color(0xD9EF4444),
+                                  child: Icon(Icons.play_arrow_rounded, size: 34, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 10,
+                            left: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: item.isLive ? const Color(0xFFEF4444) : Colors.black87,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                item.isLive ? 'LIVE' : item.quality,
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 10,
+                            right: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black87,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                formatDuration(item.durationSec),
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: const Color(0xFFEF4444),
+                          child: Text(
+                            item.channel.isNotEmpty ? item.channel[0].toUpperCase() : 'R',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        title: Text(
+                          item.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        subtitle: Text(
+                          '${item.channel} • ${item.views} • ${item.publishedAt}',
+                          style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: state.tr('Save for later', 'পরে দেখার জন্য সেভ করুন'),
+                              icon: Icon(
+                                saved ? Icons.bookmark : Icons.bookmark_border,
+                                color: saved ? const Color(0xFFEF4444) : Colors.white70,
+                              ),
+                              onPressed: () {
+                                state.toggleWatchLater(
+                                  title: item.title,
+                                  url: item.url,
+                                  thumbnailAsset: item.thumbnailAsset,
+                                  durationSec: item.durationSec,
+                                );
+                                showAppSnackBar(
+                                  context,
+                                  saved
+                                      ? state.tr('Removed from Watch Later', 'Watch Later থেকে সরানো হয়েছে')
+                                      : state.tr('Saved to Watch Later', 'Watch Later-এ সেভ হয়েছে'),
+                                );
+                              },
+                            ),
+                            IconButton(
+                              tooltip: state.tr('Download', 'ডাউনলোড'),
+                              icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444)),
+                              onPressed: () => showDownloadOptionsSheet(
+                                context,
+                                title: item.title,
+                                url: item.playableUrl,
+                                thumbnailAsset: item.thumbnailAsset,
+                                durationSec: item.durationSec,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickTile(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1F1F24),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white10),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 17),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
