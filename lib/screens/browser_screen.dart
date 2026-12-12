@@ -14,7 +14,7 @@ class BrowserScreen extends StatefulWidget {
 
 class _BrowserScreenState extends State<BrowserScreen> {
   final TextEditingController _addressController = TextEditingController();
-  late final WebViewController _webController;
+  WebViewController? _webController;
 
   bool _isWebViewOpen = false;
   bool _desktopMode = false;
@@ -24,9 +24,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
   String? _detectedMediaUrl;
   AppState? _attachedState;
 
-  @override
-  void initState() {
-    super.initState();
+  WebViewController _ensureWebController() {
+    if (_webController != null) return _webController!;
     _webController = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF131317))
@@ -44,7 +43,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             });
           },
           onPageFinished: (url) async {
-            final title = await _webController.getTitle() ?? url;
+            final title = await _webController?.getTitle() ?? url;
             if (!mounted) return;
             _attachedState?.recordHistory(url, title);
             setState(() {
@@ -66,6 +65,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
           },
         ),
       );
+    return _webController!;
   }
 
   @override
@@ -101,8 +101,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   Future<void> _scanForVideoSource() async {
+    final wc = _webController;
+    if (wc == null) return;
     try {
-      final res = await _webController.runJavaScriptReturningResult(
+      final res = await wc.runJavaScriptReturningResult(
         '(function(){var v=document.querySelector("video");if(v&&v.currentSrc&&v.currentSrc.indexOf("http")===0)return v.currentSrc;var s=document.querySelector("video source");if(s&&s.src&&s.src.indexOf("http")===0)return s.src;return "";})()',
       );
       var clean = res.toString();
@@ -128,24 +130,27 @@ class _BrowserScreenState extends State<BrowserScreen> {
       targetUrl = 'https://www.google.com/search?q=${Uri.encodeComponent(trimmed)}';
     }
 
+    final wc = _ensureWebController();
     setState(() {
       _isWebViewOpen = true;
       _currentUrl = targetUrl;
       _addressController.text = targetUrl;
       _detectedMediaUrl = isDirectMediaUrl(targetUrl) ? targetUrl : null;
     });
-    _webController.loadRequest(Uri.parse(targetUrl));
+    wc.loadRequest(Uri.parse(targetUrl));
   }
 
   Future<void> _toggleDesktopMode() async {
     setState(() => _desktopMode = !_desktopMode);
-    await _webController.setUserAgent(
+    final wc = _webController;
+    if (wc == null) return;
+    await wc.setUserAgent(
       _desktopMode
           ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
           : null,
     );
     if (_isWebViewOpen) {
-      await _webController.reload();
+      await wc.reload();
     }
   }
 
@@ -233,9 +238,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
   }
 
   Widget _buildWebViewBody(AppState state) {
+    final wc = _ensureWebController();
     return Column(
       children: [
-        Expanded(child: WebViewWidget(controller: _webController)),
+        Expanded(child: WebViewWidget(controller: wc)),
         Container(
           color: const Color(0xFF1A1A20),
           padding: const EdgeInsets.only(bottom: 84, top: 4),
@@ -245,8 +251,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
               IconButton(
                 icon: const Icon(Icons.arrow_back_ios_new, size: 18),
                 onPressed: () async {
-                  if (await _webController.canGoBack()) {
-                    await _webController.goBack();
+                  if (await wc.canGoBack()) {
+                    await wc.goBack();
                   } else if (mounted) {
                     setState(() => _isWebViewOpen = false);
                   }
@@ -255,8 +261,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
               IconButton(
                 icon: const Icon(Icons.arrow_forward_ios, size: 18),
                 onPressed: () async {
-                  if (await _webController.canGoForward()) {
-                    await _webController.goForward();
+                  if (await wc.canGoForward()) {
+                    await wc.goForward();
                   }
                 },
               ),
@@ -269,7 +275,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),
-                onPressed: () => _webController.reload(),
+                onPressed: () => wc.reload(),
               ),
               IconButton(
                 icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444)),
