@@ -9,6 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
+import '../services/hls_downloader.dart';
+import '../services/page_media_extractor.dart';
+import '../services/youtube_service.dart';
 import '../utils/formatters.dart';
 
 enum DownloadStartOutcome {
@@ -32,24 +35,47 @@ class AppState extends ChangeNotifier {
   static const _kSkipInterval = 'rjv_skip_interval';
   static const _kNotifyProgress = 'rjv_notify_progress';
   static const _kNotifyComplete = 'rjv_notify_complete';
+  static const _kNotifyRecommended = 'rjv_notify_recommended';
+  static const _kNotifyTools = 'rjv_notify_tools';
   static const _kDnsId = 'rjv_dns_id';
   static const _kAdsBlocked = 'rjv_ads_blocked';
   static const _kVaultPin = 'rjv_vault_pin';
   static const _kDownloads = 'rjv_downloads';
+  static const _kTrash = 'rjv_trash';
   static const _kWatchLater = 'rjv_watch_later';
   static const _kHistory = 'rjv_browser_history';
   static const _kBookmarks = 'rjv_bookmarks';
   static const _kAccounts = 'rjv_site_accounts';
+  static const _kRegion = 'rjv_region';
+  static const _kCaptionLang = 'rjv_caption_lang';
+  static const _kDownloadCaptions = 'rjv_download_captions';
+  static const _kAutoCaptions = 'rjv_auto_captions';
+  static const _kSearchEngine = 'rjv_search_engine';
+  static const _kSafeContent = 'rjv_safe_content';
+  static const _kKeepScreenOn = 'rjv_keep_screen_on';
+  static const _kLoopPlayback = 'rjv_loop_playback';
+  static const _kDefaultSpeed = 'rjv_default_speed';
+  static const _kHoldSpeed = 'rjv_hold_speed';
+  static const _kSaveHistory = 'rjv_save_playback_history';
+  static const _kPlaybackPositions = 'rjv_playback_positions';
 
   SharedPreferences? _prefs;
   final Dio _dio = Dio(
     BaseOptions(
       connectTimeout: const Duration(seconds: 20),
-      receiveTimeout: const Duration(minutes: 10),
+      receiveTimeout: const Duration(minutes: 30),
       followRedirects: true,
+      headers: {
+        'User-Agent':
+            'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+      },
     ),
   );
   final Map<String, CancelToken> _cancelTokens = {};
+  final Set<String> _cancelledIds = {};
+  final YoutubeService _youtube = YoutubeService();
+  late final HlsDownloader _hls = HlsDownloader(_dio);
+  late final PageMediaExtractor _extractor = PageMediaExtractor(_dio);
   bool _initialized = false;
 
   int _currentTabIndex = 0;
@@ -68,19 +94,35 @@ class AppState extends ChangeNotifier {
   bool doubleTapSkip = true;
   bool autoResume = true;
   int skipIntervalSec = 10;
+  bool keepScreenOn = true;
+  bool loopPlayback = false;
+  double defaultSpeed = 1.0;
+  double holdSpeed = 2.0;
+  bool savePlaybackHistory = true;
 
   bool notifyProgress = true;
   bool notifyComplete = true;
+  bool notifyRecommended = true;
+  bool notifyTools = true;
 
   String selectedDnsId = 'adguard';
   int adsBlockedCount = 0;
   String vaultPin = '';
 
+  String regionCode = 'BD';
+  String captionLang = '';
+  bool downloadCaptions = false;
+  bool autoCaptions = false;
+  String searchEngineId = 'google';
+  bool safeContent = false;
+
   List<DownloadTask> downloads = [];
+  List<DownloadTask> trash = [];
   List<WatchLaterItem> watchLater = [];
   List<BrowserEntry> browserHistory = [];
   List<BrowserEntry> bookmarks = [];
   List<SiteAccount> siteAccounts = List<SiteAccount>.from(defaultSiteAccounts);
+  final Map<String, int> playbackPositions = {};
 
   bool get isInitialized => _initialized;
   int get currentTabIndex => _currentTabIndex;
@@ -92,6 +134,8 @@ class AppState extends ChangeNotifier {
 
   int get activeDownloadCount =>
       downloads.where((d) => d.status == DownloadStatus.downloading || d.status == DownloadStatus.queued).length;
+
+  int get completedDownloadCount => downloads.where((d) => d.status == DownloadStatus.completed).length;
 
   int get totalStorageUsedBytes {
     int total = 0;
@@ -107,6 +151,17 @@ class AppState extends ChangeNotifier {
         (d) => d.id == selectedDnsId,
         orElse: () => dnsProfiles.first,
       );
+
+  SearchEngineEntry get activeSearchEngine => searchEngineById(searchEngineId);
+
+  ContentRegionEntry get activeRegion => contentRegionByCode(regionCode);
+
+  String get captionLanguageName {
+    for (final row in captionLanguages) {
+      if (row[0] == captionLang) return row[1];
+    }
+    return captionLanguages.first[1];
+  }
 
   Future<void> init() async {
     if (_initialized) return;
@@ -125,18 +180,43 @@ class AppState extends ChangeNotifier {
     doubleTapSkip = _prefs?.getBool(_kDoubleTapSkip) ?? true;
     autoResume = _prefs?.getBool(_kAutoResume) ?? true;
     skipIntervalSec = _prefs?.getInt(_kSkipInterval) ?? 10;
+    keepScreenOn = _prefs?.getBool(_kKeepScreenOn) ?? true;
+    loopPlayback = _prefs?.getBool(_kLoopPlayback) ?? false;
+    defaultSpeed = _prefs?.getDouble(_kDefaultSpeed) ?? 1.0;
+    holdSpeed = _prefs?.getDouble(_kHoldSpeed) ?? 2.0;
+    savePlaybackHistory = _prefs?.getBool(_kSaveHistory) ?? true;
 
     notifyProgress = _prefs?.getBool(_kNotifyProgress) ?? true;
     notifyComplete = _prefs?.getBool(_kNotifyComplete) ?? true;
+    notifyRecommended = _prefs?.getBool(_kNotifyRecommended) ?? true;
+    notifyTools = _prefs?.getBool(_kNotifyTools) ?? true;
 
     selectedDnsId = _prefs?.getString(_kDnsId) ?? 'adguard';
     adsBlockedCount = _prefs?.getInt(_kAdsBlocked) ?? 0;
     vaultPin = _prefs?.getString(_kVaultPin) ?? '';
 
+    regionCode = _prefs?.getString(_kRegion) ?? 'BD';
+    captionLang = _prefs?.getString(_kCaptionLang) ?? '';
+    downloadCaptions = _prefs?.getBool(_kDownloadCaptions) ?? false;
+    autoCaptions = _prefs?.getBool(_kAutoCaptions) ?? false;
+    searchEngineId = _prefs?.getString(_kSearchEngine) ?? 'google';
+    safeContent = _prefs?.getBool(_kSafeContent) ?? false;
+
     downloads = _decodeList(_kDownloads, DownloadTask.fromJson);
+    trash = _decodeList(_kTrash, DownloadTask.fromJson);
     watchLater = _decodeList(_kWatchLater, WatchLaterItem.fromJson);
     browserHistory = _decodeList(_kHistory, BrowserEntry.fromJson);
     bookmarks = _decodeList(_kBookmarks, BrowserEntry.fromJson);
+
+    final savedPositions = _prefs?.getString(_kPlaybackPositions);
+    if (savedPositions != null && savedPositions.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(savedPositions) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is num) playbackPositions[k] = v.toInt();
+        });
+      } catch (_) {}
+    }
 
     final savedAccounts = _decodeList(_kAccounts, SiteAccount.fromJson);
     if (savedAccounts.isNotEmpty) {
@@ -232,6 +312,11 @@ class AppState extends ChangeNotifier {
     bool? dtSkip,
     bool? resume,
     int? skipSec,
+    bool? keepAwake,
+    bool? loop,
+    double? speed,
+    double? holdSpeedValue,
+    bool? saveHistory,
   }) {
     if (bgPlay != null) {
       backgroundPlay = bgPlay;
@@ -253,10 +338,30 @@ class AppState extends ChangeNotifier {
       skipIntervalSec = skipSec;
       _prefs?.setInt(_kSkipInterval, skipSec);
     }
+    if (keepAwake != null) {
+      keepScreenOn = keepAwake;
+      _prefs?.setBool(_kKeepScreenOn, keepAwake);
+    }
+    if (loop != null) {
+      loopPlayback = loop;
+      _prefs?.setBool(_kLoopPlayback, loop);
+    }
+    if (speed != null) {
+      defaultSpeed = speed;
+      _prefs?.setDouble(_kDefaultSpeed, speed);
+    }
+    if (holdSpeedValue != null) {
+      holdSpeed = holdSpeedValue;
+      _prefs?.setDouble(_kHoldSpeed, holdSpeedValue);
+    }
+    if (saveHistory != null) {
+      savePlaybackHistory = saveHistory;
+      _prefs?.setBool(_kSaveHistory, saveHistory);
+    }
     notifyListeners();
   }
 
-  void updateNotifications({bool? progress, bool? complete}) {
+  void updateNotifications({bool? progress, bool? complete, bool? recommended, bool? tools}) {
     if (progress != null) {
       notifyProgress = progress;
       _prefs?.setBool(_kNotifyProgress, progress);
@@ -264,6 +369,14 @@ class AppState extends ChangeNotifier {
     if (complete != null) {
       notifyComplete = complete;
       _prefs?.setBool(_kNotifyComplete, complete);
+    }
+    if (recommended != null) {
+      notifyRecommended = recommended;
+      _prefs?.setBool(_kNotifyRecommended, recommended);
+    }
+    if (tools != null) {
+      notifyTools = tools;
+      _prefs?.setBool(_kNotifyTools, tools);
     }
     notifyListeners();
   }
@@ -274,10 +387,58 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setRegion(String code) {
+    regionCode = code;
+    _prefs?.setString(_kRegion, code);
+    notifyListeners();
+  }
+
+  void setCaptionLanguage(String code) {
+    captionLang = code;
+    _prefs?.setString(_kCaptionLang, code);
+    notifyListeners();
+  }
+
+  void setSubtitlePreferences({bool? download, bool? autoShow}) {
+    if (download != null) {
+      downloadCaptions = download;
+      _prefs?.setBool(_kDownloadCaptions, download);
+    }
+    if (autoShow != null) {
+      autoCaptions = autoShow;
+      _prefs?.setBool(_kAutoCaptions, autoShow);
+    }
+    notifyListeners();
+  }
+
+  void setSearchEngine(String id) {
+    searchEngineId = id;
+    _prefs?.setString(_kSearchEngine, id);
+    notifyListeners();
+  }
+
+  void setSafeContent(bool enabled) {
+    safeContent = enabled;
+    _prefs?.setBool(_kSafeContent, enabled);
+    if (enabled && selectedDnsId == 'off') {
+      setDnsProfile('adguard');
+    }
+    notifyListeners();
+  }
+
   bool shouldBlockUrl(String url) {
-    if (!isAdBlockEnabled) return false;
     final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
     if (host.isEmpty) return false;
+
+    if (safeContent) {
+      for (final ad in adultDomains) {
+        if (host == ad || host.endsWith('.$ad')) {
+          return true;
+        }
+      }
+    }
+
+    if (!isAdBlockEnabled) return false;
     for (final ad in adTrackerDomains) {
       if (host == ad || host.endsWith('.$ad')) {
         adsBlockedCount++;
@@ -388,6 +549,70 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------------------------------------------------------------------------
+  // Playback history
+  // ---------------------------------------------------------------------------
+  int? playbackPositionFor(String url) {
+    final pos = playbackPositions[url];
+    if (pos == null || pos < 2000) return null;
+    return pos;
+  }
+
+  void savePlaybackPosition(String url, int milliseconds) {
+    if (!savePlaybackHistory || url.isEmpty) return;
+    if (milliseconds < 2000) return;
+    playbackPositions[url] = milliseconds;
+    if (playbackPositions.length > 300) {
+      final firstKey = playbackPositions.keys.first;
+      playbackPositions.remove(firstKey);
+    }
+    _prefs?.setString(_kPlaybackPositions, jsonEncode(playbackPositions));
+  }
+
+  void clearPlaybackHistory() {
+    playbackPositions.clear();
+    _prefs?.remove(_kPlaybackPositions);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Downloads
+  // ---------------------------------------------------------------------------
+  Future<Directory> downloadsDirectory() async {
+    Directory? base;
+    try {
+      base = await getExternalStorageDirectory();
+    } catch (_) {
+      base = null;
+    }
+    base ??= await getApplicationDocumentsDirectory();
+    final dir = Directory('${base.path}/RJ Vibe');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  String _safeFileBase(String title, String id) {
+    final safeName = title
+        .replaceAll(RegExp(r'[^\w\s-]+'), '')
+        .trim()
+        .replaceAll(RegExp(r'\s+'), '_');
+    return safeName.isEmpty ? 'rjvibe_$id' : safeName;
+  }
+
+  /// Lists the streams available for a YouTube link (used by the download sheet).
+  Future<List<YoutubeFormat>> youtubeFormats(String url) => _youtube.fetchFormats(url);
+
+  String _extensionFromUrl(String url) {    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+    final dot = path.lastIndexOf('.');
+    if (dot >= 0 && dot < path.length - 1) {
+      final ext = path.substring(dot + 1);
+      if (ext.length <= 5 && RegExp(r'^[a-z0-9]+$').hasMatch(ext)) return ext;
+    }
+    return 'mp4';
+  }
+
   Future<DownloadStartOutcome> startDownload({
     required String title,
     required String url,
@@ -407,41 +632,66 @@ class AppState extends ChangeNotifier {
 
     final hasBackend = backendServerUrl.isNotEmpty;
     final direct = isDirectMediaUrl(cleanUrl);
-    final isWebVideoPage = extractYouTubeId(cleanUrl) != null ||
-        cleanUrl.contains('tiktok.com') ||
-        cleanUrl.contains('facebook.com') ||
-        cleanUrl.contains('instagram.com');
+    final ytId = extractYouTubeId(cleanUrl);
 
-    if (isWebVideoPage && !direct && !hasBackend) {
-      return DownloadStartOutcome.needsBrowserOrServer;
+    if (ytId != null) {
+      // Resolve the best muxed stream on-device (works without a server).
+      try {
+        final streams = await _youtube.fetchFormats(cleanUrl);
+        final video = streams.where((f) => f.kind == YoutubeFormatKind.video).toList();
+        final chosen = video.isNotEmpty ? video.first : streams.first;
+        return startYoutubeDownload(
+          title: title,
+          url: cleanUrl,
+          streamTag: chosen.tag,
+          qualityLabel: chosen.label,
+          formatExt: chosen.ext,
+          expectedBytes: chosen.bytes,
+          thumbnailAsset: thumbnailAsset,
+          durationSec: durationSec,
+          isPrivate: isPrivate,
+          hls: chosen.isHls,
+        );
+      } catch (_) {
+        return DownloadStartOutcome.needsBrowserOrServer;
+      }
+    }
+
+    // Not a direct file and not YouTube: read the page and pull out the real
+    // stream (HLS playlist or MP4) so "download from any site" works without
+    // running a separate extractor server.
+    var sourceUrl = cleanUrl;
+    var resolvedTitle = title;
+    if (!direct && !hasBackend) {
+      final extracted = await _extractor.extract(cleanUrl);
+      if (extracted == null) return DownloadStartOutcome.needsBrowserOrServer;
+      sourceUrl = extracted.url;
+      if (resolvedTitle.trim().isEmpty && extracted.title != null) {
+        resolvedTitle = extracted.title!;
+      }
     }
 
     final chosenFormat = format ?? preferredFormat;
     final chosenQuality = quality ?? preferredQuality;
     final id = DateTime.now().millisecondsSinceEpoch.toString();
-
-    final docsDir = await getApplicationDocumentsDirectory();
-    final dlDir = Directory('${docsDir.path}/rjvibe_downloads');
-    if (!await dlDir.exists()) {
-      await dlDir.create(recursive: true);
-    }
-
-    final safeName = title
-        .replaceAll(RegExp(r'[^\w\s-]+'), '')
-        .trim()
-        .replaceAll(RegExp(r'\s+'), '_');
-    final baseName = safeName.isEmpty ? 'rjvibe_$id' : safeName;
-    final ext = chosenFormat.toUpperCase() == 'MP3' ? 'mp3' : 'mp4';
-    final savePath = '${dlDir.path}/${baseName}_$id.$ext';
+    final dir = await downloadsDirectory();
+    final isHls = _hls.matches(sourceUrl);
+    final isDirectResolved = isDirectMediaUrl(sourceUrl);
+    final ext = isHls
+        ? 'ts'
+        : (isDirectResolved
+            ? _extensionFromUrl(sourceUrl)
+            : (chosenFormat.toUpperCase() == 'MP3' ? 'mp3' : 'mp4'));
+    final savePath = '${dir.path}/${_safeFileBase(resolvedTitle, id)}_$id.$ext';
 
     final task = DownloadTask(
       id: id,
-      title: title.isEmpty ? 'Media_$id' : title,
-      url: cleanUrl,
+      title: resolvedTitle.isEmpty ? 'Media_$id' : resolvedTitle,
+      url: sourceUrl,
       filePath: savePath,
       thumbnailAsset: thumbnailAsset,
       quality: chosenQuality,
-      format: chosenFormat,
+      format: ext.toUpperCase(),
       totalBytes: 0,
       downloadedBytes: 0,
       progress: 0,
@@ -449,18 +699,200 @@ class AppState extends ChangeNotifier {
       createdAt: _nowStamp(),
       isPrivate: isPrivate,
       durationSec: durationSec,
+      source: isHls ? 'hls' : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
     );
 
     downloads.insert(0, task);
     await _saveList(_kDownloads, downloads, (d) => d.toJson());
     notifyListeners();
 
-    if (!direct && hasBackend) {
+    if (isHls) {
+      unawaited(_downloadHlsStream(task));
+    } else if (hasBackend && !isDirectResolved) {
       unawaited(_downloadViaBackend(task));
     } else {
-      unawaited(_downloadDirectFile(task, cleanUrl));
+      unawaited(_downloadDirectFile(task, sourceUrl));
     }
     return DownloadStartOutcome.started;
+  }
+
+  Future<DownloadStartOutcome> startYoutubeDownload({
+    required String title,
+    required String url,
+    required int streamTag,
+    required String qualityLabel,
+    required String formatExt,
+    int expectedBytes = 0,
+    String thumbnailAsset = thumbCinema,
+    int durationSec = 0,
+    bool isPrivate = false,
+    bool hls = false,
+  }) async {
+    final cleanUrl = url.trim();
+    final alreadyRunning = downloads.any(
+      (d) => d.url == cleanUrl && (d.status == DownloadStatus.downloading || d.status == DownloadStatus.queued),
+    );
+    if (alreadyRunning) return DownloadStartOutcome.alreadyActive;
+
+    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final dir = await downloadsDirectory();
+    final savePath = '${dir.path}/${_safeFileBase(title, id)}_$id.$formatExt';
+
+    final task = DownloadTask(
+      id: id,
+      title: title.isEmpty ? 'YouTube_$id' : title,
+      url: cleanUrl,
+      filePath: savePath,
+      thumbnailAsset: thumbnailAsset,
+      quality: qualityLabel,
+      format: formatExt.toUpperCase(),
+      totalBytes: expectedBytes,
+      downloadedBytes: 0,
+      progress: 0,
+      status: DownloadStatus.downloading,
+      createdAt: _nowStamp(),
+      isPrivate: isPrivate,
+      durationSec: durationSec,
+      streamTag: streamTag,
+      source: hls ? 'youtube_hls' : 'youtube',
+    );
+
+    downloads.insert(0, task);
+    await _saveList(_kDownloads, downloads, (d) => d.toJson());
+    notifyListeners();
+
+    unawaited(_downloadYoutubeStream(task));
+    return DownloadStartOutcome.started;
+  }
+
+  Future<void> _downloadYoutubeStream(DownloadTask task) async {
+    _cancelledIds.remove(task.id);
+    int lastNotifyMs = 0;
+    try {
+      final finished = await _youtube.download(
+        urlOrId: task.url,
+        tag: task.streamTag,
+        path: task.filePath,
+        isCancelled: () => _cancelledIds.contains(task.id),
+        hls: task.source == 'youtube_hls',
+        onProgress: (received, total) {
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+          if (nowMs - lastNotifyMs < 300 && received < total) return;
+          lastNotifyMs = nowMs;
+          final overall = total > 0 ? total : task.totalBytes;
+          final progress = overall > 0 ? (received / overall).clamp(0.0, 1.0) : 0.0;
+          _updateTask(
+            task.id,
+            (t) => t.copyWith(
+              downloadedBytes: received,
+              totalBytes: overall > 0 ? overall : received,
+              progress: progress,
+              status: DownloadStatus.downloading,
+            ),
+            persist: false,
+          );
+        },
+      );
+
+      if (!finished) {
+        _updateTask(
+          task.id,
+          (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+          persist: true,
+        );
+        return;
+      }
+
+      final file = File(task.filePath);
+      final actualSize = await file.exists() ? await file.length() : 0;
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          totalBytes: actualSize > 0 ? actualSize : t.totalBytes,
+          downloadedBytes: actualSize > 0 ? actualSize : t.downloadedBytes,
+          progress: 1.0,
+          status: DownloadStatus.completed,
+        ),
+        persist: true,
+      );
+
+      if (downloadCaptions) {
+        await _youtube.downloadCaptions(
+          urlOrId: task.url,
+          videoPath: task.filePath,
+          languageCode: captionLang,
+        );
+      }
+    } catch (e) {
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: _shortError(e),
+        ),
+        persist: true,
+      );
+    } finally {
+      _cancelledIds.remove(task.id);
+    }
+  }
+
+  Future<void> _downloadHlsStream(DownloadTask task) async {
+    _cancelledIds.remove(task.id);
+    var lastNotifyMs = 0;
+    try {
+      final finished = await _hls.download(
+        url: task.url,
+        savePath: task.filePath,
+        isCancelled: () => _cancelledIds.contains(task.id),
+        onProgress: (received, total) {
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+          if (nowMs - lastNotifyMs < 300 && received < total) return;
+          lastNotifyMs = nowMs;
+          final progress = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+          _updateTask(
+            task.id,
+            (t) => t.copyWith(
+              downloadedBytes: received,
+              totalBytes: total > 0 ? total : received,
+              progress: progress,
+              status: DownloadStatus.downloading,
+            ),
+            persist: false,
+          );
+        },
+      );
+
+      if (!finished) {
+        _updateTask(
+          task.id,
+          (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+          persist: true,
+        );
+        return;
+      }
+
+      final file = File(task.filePath);
+      final actualSize = await file.exists() ? await file.length() : 0;
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          totalBytes: actualSize > 0 ? actualSize : t.totalBytes,
+          downloadedBytes: actualSize > 0 ? actualSize : t.downloadedBytes,
+          progress: 1.0,
+          status: DownloadStatus.completed,
+        ),
+        persist: true,
+      );
+    } catch (e) {
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: _shortError(e)),
+        persist: true,
+      );
+    } finally {
+      _cancelledIds.remove(task.id);
+    }
   }
 
   Future<void> _downloadDirectFile(DownloadTask task, String sourceUrl) async {
@@ -516,7 +948,7 @@ class AppState extends ChangeNotifier {
           task.id,
           (t) => t.copyWith(
             status: DownloadStatus.failed,
-            errorMessage: e.message ?? 'Download failed',
+            errorMessage: _shortError(e),
           ),
           persist: true,
         );
@@ -524,12 +956,19 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       _updateTask(
         task.id,
-        (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: e.toString()),
+        (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: _shortError(e)),
         persist: true,
       );
     } finally {
       _cancelTokens.remove(task.id);
     }
+  }
+
+  String _shortError(Object e) {
+    var text = e.toString();
+    text = text.replaceFirst('Exception: ', '');
+    if (text.length > 180) text = '${text.substring(0, 180)}…';
+    return text;
   }
 
   Future<void> _downloadViaBackend(DownloadTask task) async {
@@ -549,7 +988,15 @@ class AppState extends ChangeNotifier {
         throw Exception('Invalid server jobId');
       }
 
-      for (int i = 0; i < 120; i++) {
+      for (int i = 0; i < 300; i++) {
+        if (_cancelledIds.contains(task.id)) {
+          _updateTask(
+            task.id,
+            (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+            persist: true,
+          );
+          return;
+        }
         await Future.delayed(const Duration(seconds: 2));
         final statusRes = await _dio.get('$backendServerUrl/api/download/status/$jobId');
         final statusData = statusRes.data as Map<String, dynamic>;
@@ -573,13 +1020,14 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       _updateTask(
         task.id,
-        (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: e.toString()),
+        (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: _shortError(e)),
         persist: true,
       );
     }
   }
 
   void cancelDownload(String id) {
+    _cancelledIds.add(id);
     _cancelTokens[id]?.cancel('Cancelled by user');
   }
 
@@ -588,36 +1036,99 @@ class AppState extends ChangeNotifier {
     if (idx < 0) return;
     final old = downloads[idx];
     downloads.removeAt(idx);
-    await startDownload(
-      title: old.title,
-      url: old.url,
-      thumbnailAsset: old.thumbnailAsset,
-      quality: old.quality,
-      format: old.format,
-      durationSec: old.durationSec,
-      isPrivate: old.isPrivate,
-    );
+    await _saveList(_kDownloads, downloads, (d) => d.toJson());
+    notifyListeners();
+
+    if (old.source.startsWith('youtube')) {
+      await startYoutubeDownload(
+        title: old.title,
+        url: old.url,
+        streamTag: old.streamTag,
+        qualityLabel: old.quality,
+        formatExt: old.format.toLowerCase(),
+        expectedBytes: old.totalBytes,
+        thumbnailAsset: old.thumbnailAsset,
+        durationSec: old.durationSec,
+        isPrivate: old.isPrivate,
+        hls: old.source == 'youtube_hls',
+      );
+    } else {
+      await startDownload(
+        title: old.title,
+        url: old.url,
+        thumbnailAsset: old.thumbnailAsset,
+        quality: old.quality,
+        format: old.format,
+        durationSec: old.durationSec,
+        isPrivate: old.isPrivate,
+      );
+    }
   }
 
   void togglePrivateVault(String id) {
     _updateTask(id, (t) => t.copyWith(isPrivate: !t.isPrivate), persist: true);
   }
 
+  /// Moves a download to Trash. The file is kept so it can be restored.
   Future<void> deleteDownload(String id) async {
-    _cancelTokens[id]?.cancel();
     final idx = downloads.indexWhere((d) => d.id == id);
-    if (idx >= 0) {
-      final path = downloads[idx].filePath;
-      if (path.isNotEmpty) {
-        final file = File(path);
-        if (await file.exists()) {
-          await file.delete();
-        }
+    if (idx < 0) return;
+    _cancelledIds.add(id);
+    _cancelTokens[id]?.cancel();
+    final task = downloads.removeAt(idx);
+    if (task.status == DownloadStatus.completed) {
+      trash.insert(0, task);
+    } else {
+      final file = File(task.filePath);
+      if (await file.exists()) {
+        await file.delete();
       }
-      downloads.removeAt(idx);
-      await _saveList(_kDownloads, downloads, (d) => d.toJson());
-      notifyListeners();
     }
+    await _saveList(_kDownloads, downloads, (d) => d.toJson());
+    await _saveList(_kTrash, trash, (d) => d.toJson());
+    notifyListeners();
+  }
+
+  Future<void> restoreDownload(String id) async {
+    final idx = trash.indexWhere((d) => d.id == id);
+    if (idx < 0) return;
+    final task = trash.removeAt(idx);
+    final file = File(task.filePath);
+    final exists = await file.exists();
+    downloads.insert(
+      0,
+      task.copyWith(
+        status: exists ? DownloadStatus.completed : DownloadStatus.failed,
+        errorMessage: exists ? null : 'File was removed from the device. Retry to download again.',
+      ),
+    );
+    await _saveList(_kDownloads, downloads, (d) => d.toJson());
+    await _saveList(_kTrash, trash, (d) => d.toJson());
+    notifyListeners();
+  }
+
+  Future<void> deleteFromTrash(String id) async {
+    final idx = trash.indexWhere((d) => d.id == id);
+    if (idx < 0) return;
+    final task = trash.removeAt(idx);
+    final file = File(task.filePath);
+    if (await file.exists()) {
+      await file.delete();
+    }
+    await _saveList(_kTrash, trash, (d) => d.toJson());
+    notifyListeners();
+  }
+
+  Future<void> emptyTrash() async {
+    for (final task in trash) {
+      final file = File(task.filePath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    }
+    trash.clear();
+    await _saveList(_kTrash, trash, (d) => d.toJson());
+    notifyListeners();
   }
 
   void _updateTask(
@@ -641,6 +1152,12 @@ class AppState extends ChangeNotifier {
     final h = now.hour.toString().padLeft(2, '0');
     final min = now.minute.toString().padLeft(2, '0');
     return '${now.year}-$m-$d $h:$min';
+  }
+
+  @override
+  void dispose() {
+    _youtube.dispose();
+    super.dispose();
   }
 }
 

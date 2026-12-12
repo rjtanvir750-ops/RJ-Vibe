@@ -64,6 +64,8 @@ class DownloadTask {
   final bool isPrivate;
   final int durationSec;
   final String? errorMessage;
+  final int streamTag;
+  final String source;
 
   const DownloadTask({
     required this.id,
@@ -81,6 +83,8 @@ class DownloadTask {
     this.isPrivate = false,
     this.durationSec = 0,
     this.errorMessage,
+    this.streamTag = 0,
+    this.source = 'direct',
   });
 
   DownloadTask copyWith({
@@ -91,6 +95,7 @@ class DownloadTask {
     DownloadStatus? status,
     bool? isPrivate,
     String? errorMessage,
+    int? streamTag,
   }) {
     return DownloadTask(
       id: id,
@@ -108,6 +113,8 @@ class DownloadTask {
       isPrivate: isPrivate ?? this.isPrivate,
       durationSec: durationSec,
       errorMessage: errorMessage,
+      streamTag: streamTag ?? this.streamTag,
+      source: source,
     );
   }
 
@@ -127,6 +134,8 @@ class DownloadTask {
         'isPrivate': isPrivate,
         'durationSec': durationSec,
         'errorMessage': errorMessage,
+        'streamTag': streamTag,
+        'source': source,
       };
 
   factory DownloadTask.fromJson(Map<String, dynamic> json) {
@@ -151,6 +160,8 @@ class DownloadTask {
       isPrivate: json['isPrivate'] as bool? ?? false,
       durationSec: (json['durationSec'] as num?)?.toInt() ?? 0,
       errorMessage: json['errorMessage'] as String?,
+      streamTag: (json['streamTag'] as num?)?.toInt() ?? 0,
+      source: json['source'] as String? ?? 'direct',
     );
   }
 }

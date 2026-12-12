@@ -15,7 +15,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     _fadeAnim = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
     _controller.forward();
     _bootstrap();
@@ -27,7 +27,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     final state = AppStateScope.of(context);
     await Future.wait([
       state.init(),
-      Future.delayed(const Duration(milliseconds: 1400)),
+      Future.delayed(const Duration(milliseconds: 650)),
     ]);
     if (mounted) {
       Navigator.pushReplacementNamed(context, '/main');

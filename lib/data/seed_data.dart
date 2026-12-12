@@ -420,3 +420,136 @@ const List<AIModelEntry> freeAiModels = [
   AIModelEntry(id: 49, name: 'n8n AI Workflows', provider: 'n8n', category: 'Open Source', description: 'Fair-code automation platform with native AI nodes', url: 'https://github.com/n8n-io/n8n', badge: 'GitHub'),
   AIModelEntry(id: 50, name: 'Langflow', provider: 'Langflow', category: 'Open Source', description: 'Low-code visual builder for multi-agent AI pipelines', url: 'https://github.com/langflow-ai/langflow', badge: 'GitHub'),
 ];
+
+// ---------------------------------------------------------------------------
+// Browser search engines
+// ---------------------------------------------------------------------------
+class SearchEngineEntry {
+  final String id;
+  final String name;
+  final String host;
+  final String searchUrl;
+  final String color;
+
+  const SearchEngineEntry({
+    required this.id,
+    required this.name,
+    required this.host,
+    required this.searchUrl,
+    required this.color,
+  });
+
+  String queryUrl(String query) => searchUrl.replaceFirst('{q}', Uri.encodeComponent(query));
+}
+
+const List<SearchEngineEntry> searchEngines = [
+  SearchEngineEntry(
+    id: 'google',
+    name: 'Google',
+    host: 'www.google.com',
+    searchUrl: 'https://www.google.com/search?q={q}',
+    color: '#4285F4',
+  ),
+  SearchEngineEntry(
+    id: 'duckduckgo',
+    name: 'DuckDuckGo',
+    host: 'duckduckgo.com',
+    searchUrl: 'https://duckduckgo.com/?q={q}',
+    color: '#DE5833',
+  ),
+  SearchEngineEntry(
+    id: 'bing',
+    name: 'Bing',
+    host: 'www.bing.com',
+    searchUrl: 'https://www.bing.com/search?q={q}',
+    color: '#00809D',
+  ),
+  SearchEngineEntry(
+    id: 'brave',
+    name: 'Brave',
+    host: 'search.brave.com',
+    searchUrl: 'https://search.brave.com/search?q={q}',
+    color: '#FB542B',
+  ),
+  SearchEngineEntry(
+    id: 'yahoo',
+    name: 'Yahoo',
+    host: 'search.yahoo.com',
+    searchUrl: 'https://search.yahoo.com/search?p={q}',
+    color: '#6001D2',
+  ),
+  SearchEngineEntry(
+    id: 'yandex',
+    name: 'Yandex',
+    host: 'yandex.com',
+    searchUrl: 'https://yandex.com/search/?text={q}',
+    color: '#FC3F1D',
+  ),
+];
+
+SearchEngineEntry searchEngineById(String id) => searchEngines.firstWhere(
+      (e) => e.id == id,
+      orElse: () => searchEngines.first,
+    );
+
+// ---------------------------------------------------------------------------
+// Content regions (used for YouTube region + captions language defaults)
+// ---------------------------------------------------------------------------
+class ContentRegionEntry {
+  final String code;
+  final String name;
+
+  const ContentRegionEntry(this.code, this.name);
+}
+
+const List<ContentRegionEntry> contentRegions = [
+  ContentRegionEntry('BD', 'Bangladesh'),
+  ContentRegionEntry('IN', 'India'),
+  ContentRegionEntry('PK', 'Pakistan'),
+  ContentRegionEntry('US', 'United States'),
+  ContentRegionEntry('GB', 'United Kingdom'),
+  ContentRegionEntry('AE', 'UAE'),
+  ContentRegionEntry('SA', 'Saudi Arabia'),
+  ContentRegionEntry('MY', 'Malaysia'),
+  ContentRegionEntry('SG', 'Singapore'),
+  ContentRegionEntry('CA', 'Canada'),
+  ContentRegionEntry('AU', 'Australia'),
+];
+
+ContentRegionEntry contentRegionByCode(String code) => contentRegions.firstWhere(
+      (r) => r.code == code,
+      orElse: () => contentRegions.first,
+    );
+
+// ---------------------------------------------------------------------------
+// Caption languages
+// ---------------------------------------------------------------------------
+const List<List<String>> captionLanguages = [
+  ['', 'Device default'],
+  ['bn', 'বাংলা (Bangla)'],
+  ['en', 'English'],
+  ['hi', 'हिन्दी (Hindi)'],
+  ['ar', 'العربية (Arabic)'],
+  ['ur', 'اردو (Urdu)'],
+];
+
+// ---------------------------------------------------------------------------
+// Domains hidden when "Safe content filter" is on
+// ---------------------------------------------------------------------------
+const List<String> adultDomains = [
+  'pornhub.com',
+  'xvideos.com',
+  'xnxx.com',
+  'redtube.com',
+  'youporn.com',
+  'xhamster.com',
+  'onlyfans.com',
+  'brazzers.com',
+  'spankbang.com',
+  'chaturbate.com',
+];
+
+// Small, instantly playable clip used by the home page hero preview.
+const String heroPreviewUrl =
+    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
+const String heroPreviewTitle = 'For Bigger Blazes — 4K Demo Reel';

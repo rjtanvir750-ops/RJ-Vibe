@@ -1,14 +1,21 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
+
+const String _desktopUA =
+    'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
 
 class VideoPlayerScreen extends StatefulWidget {
   const VideoPlayerScreen({super.key});
@@ -19,18 +26,24 @@ class VideoPlayerScreen extends StatefulWidget {
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   PlayerRouteArgs? _args;
+  AppState? _state;
   VideoPlayerController? _videoController;
   WebViewController? _webController;
 
   bool _initialized = false;
   bool _isWebMode = false;
   bool _audioOnly = false;
+  bool _holdingForSpeed = false;
+  bool _webLoading = true;
   String? _errorText;
+  String? _webError;
   double _speed = 1.0;
+  int _lastSavedMs = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _state = AppStateScope.of(context);
     if (_args != null) return;
 
     final routeArgs = ModalRoute.of(context)?.settings.arguments;
@@ -50,24 +63,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   Future<void> _setupPlayer() async {
     final args = _args!;
+    final state = _state ?? AppStateScope.of(context);
     final ytId = extractYouTubeId(args.url);
 
     if (!args.isLocalFile && ytId != null) {
       _isWebMode = true;
-      _webController = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(Colors.black)
-        ..loadRequest(Uri.parse('https://www.youtube.com/embed/$ytId?autoplay=1&playsinline=1'));
+      _speed = state.defaultSpeed;
+      _webController = _buildWebController(_youTubeEmbedUrl(ytId, state));
       if (mounted) setState(() => _initialized = true);
       return;
     }
 
-    if (!args.isLocalFile && !isDirectMediaUrl(args.url)) {
+    if (!args.isLocalFile && !isDirectMediaUrl(args.url) && !args.url.startsWith('/')) {
       _isWebMode = true;
-      _webController = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(Colors.black)
-        ..loadRequest(Uri.parse(args.url));
+      _speed = state.defaultSpeed;
+      _webController = _buildWebController(args.url);
       if (mounted) setState(() => _initialized = true);
       return;
     }
@@ -78,30 +88,127 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         if (!await file.exists()) {
           throw Exception('File not found on device');
         }
-        _videoController = VideoPlayerController.file(file);
+        _videoController = VideoPlayerController.file(
+          file,
+          videoPlayerOptions: VideoPlayerOptions(
+            mixWithOthers: state.backgroundPlay,
+            allowBackgroundPlayback: state.backgroundPlay,
+          ),
+        );
       } else {
-        _videoController = VideoPlayerController.networkUrl(Uri.parse(args.url));
+        _videoController = VideoPlayerController.networkUrl(
+          Uri.parse(args.url),
+          httpHeaders: {
+            'User-Agent': _desktopUA,
+            'Referer': _refererFor(args.url),
+          },
+          videoPlayerOptions: VideoPlayerOptions(
+            mixWithOthers: state.backgroundPlay,
+            allowBackgroundPlayback: state.backgroundPlay,
+          ),
+        );
       }
 
       await _videoController!.initialize();
-      _videoController!.addListener(() {
-        if (mounted) setState(() {});
-      });
+      _videoController!.setLooping(state.loopPlayback);
+      await _videoController!.setPlaybackSpeed(_speed);
+
+      final resumeAt = state.autoResume ? state.playbackPositionFor(args.url) : null;
+      if (resumeAt != null && resumeAt < _videoController!.value.duration.inMilliseconds) {
+        await _videoController!.seekTo(Duration(milliseconds: resumeAt));
+        _lastSavedMs = resumeAt;
+      }
+
+      _videoController!.addListener(_onVideoTick);
       await _videoController!.play();
+
+      if (state.keepScreenOn) {
+        try {
+          await WakelockPlus.enable();
+        } catch (_) {}
+      }
+
       if (mounted) setState(() => _initialized = true);
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorText = e.toString();
+          _errorText = e.toString().replaceFirst('Exception: ', '');
           _initialized = true;
         });
       }
     }
   }
 
+  String _refererFor(String url) {
+    final host = Uri.tryParse(url)?.host ?? '';
+    if (host.contains('youtube') || host.contains('googlevideo')) return 'https://www.youtube.com/';
+    return 'https://$host/';
+  }
+
+  String _youTubeEmbedUrl(String id, AppState state) {
+    final cc = state.autoCaptions ? '1' : '0';
+    final lang = state.captionLang.isEmpty ? '' : '&cc_lang_pref=${state.captionLang}';
+    return 'https://www.youtube.com/embed/$id'
+        '?autoplay=1&playsinline=1&rel=0&fs=1&modestbranding=1'
+        '&hl=en&gl=${state.regionCode}&cc_load_policy=$cc$lang';
+  }
+
+  WebViewController _buildWebController(String url) {
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.black)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (_) {
+            if (mounted) setState(() => _webLoading = false);
+          },
+          onWebResourceError: (error) {
+            if (!mounted) return;
+            if (error.isForMainFrame ?? true) {
+              setState(() {
+                _webLoading = false;
+                _webError = error.description;
+              });
+            }
+          },
+        ),
+      );
+
+    final platform = controller.platform;
+    if (platform is AndroidWebViewController) {
+      platform.setMediaPlaybackRequiresUserGesture(false);
+      platform.setUserAgent(_desktopUA);
+    }
+
+    controller.loadRequest(
+      Uri.parse(url),
+      headers: const {'Referer': 'https://www.youtube.com/'},
+    );
+    return controller;
+  }
+
+  void _onVideoTick() {
+    final vc = _videoController;
+    if (vc == null || !vc.value.isInitialized) return;
+    final ms = vc.value.position.inMilliseconds;
+    if ((ms - _lastSavedMs).abs() > 5000) {
+      _lastSavedMs = ms;
+      _state?.savePlaybackPosition(_args!.url, ms);
+    }
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _state?.savePlaybackPosition(
+      _args?.url ?? '',
+      _videoController?.value.position.inMilliseconds ?? 0,
+    );
+    _videoController?.removeListener(_onVideoTick);
     _videoController?.dispose();
+    try {
+      WakelockPlus.disable();
+    } catch (_) {}
     super.dispose();
   }
 
@@ -117,10 +224,27 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   void _cycleSpeed() {
-    const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+    const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
     final nextIdx = (speeds.indexOf(_speed) + 1) % speeds.length;
     setState(() => _speed = speeds[nextIdx]);
     _videoController?.setPlaybackSpeed(_speed);
+  }
+
+  Future<void> _openExternal(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  void _openFullscreen() {
+    final vc = _videoController;
+    if (vc == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _FullscreenVideo(controller: vc),
+      ),
+    );
   }
 
   @override
@@ -142,13 +266,38 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold),
               ),
             ),
+          IconButton(
+            tooltip: state.tr('Download', 'ডাউনলোড'),
+            icon: const Icon(Icons.download_rounded, color: Color(0xFFEF4444)),
+            onPressed: () => showDownloadOptionsSheet(
+              context,
+              title: args.title,
+              url: args.url,
+              thumbnailAsset: args.thumbnailAsset,
+              durationSec: args.durationSec,
+            ),
+          ),
         ],
       ),
       body: ListView(
         children: [
           _buildViewport(state),
-          if (!_isWebMode && _videoController != null && _videoController!.value.isInitialized)
+          if (!_isWebMode && _videoController != null && _videoController!.value.isInitialized) ...[
             _buildNativeControls(state),
+            if (_videoController!.value.duration.inSeconds > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _openFullscreen,
+                    icon: const Icon(Icons.fullscreen, size: 18),
+                    label: Text(state.tr('Fullscreen', 'ফুলস্ক্রিন')),
+                  ),
+                ),
+              ),
+          ],
+          if (_isWebMode) _buildWebActions(state),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -160,7 +309,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   args.isLocalFile
                       ? state.tr('Offline Local Media', 'অফলাইন লোকাল মিডিয়া')
                       : args.url,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.grey, fontSize: 12),
                 ),
@@ -191,12 +340,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   state.openInAppBrowser(args.url);
                 },
               ),
-              _actionBtn(
-                _audioOnly ? Icons.videocam : Icons.headphones,
-                _audioOnly ? state.tr('Video', 'ভিডিও') : state.tr('Audio', 'অডিও'),
-                () => setState(() => _audioOnly = !_audioOnly),
-                isPrimary: _audioOnly,
-              ),
+              if (!_isWebMode)
+                _actionBtn(
+                  _audioOnly ? Icons.videocam : Icons.headphones,
+                  _audioOnly ? state.tr('Video', 'ভিডিও') : state.tr('Audio', 'অডিও'),
+                  () => setState(() => _audioOnly = !_audioOnly),
+                  isPrimary: _audioOnly,
+                ),
               if (!args.isLocalFile)
                 _actionBtn(
                   Icons.download,
@@ -219,7 +369,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   Widget _buildViewport(AppState state) {
-    if (_audioOnly) {
+    if (_audioOnly && !_isWebMode) {
       return Container(
         height: 220,
         color: const Color(0xFF1A1A22),
@@ -244,39 +394,102 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     }
 
     if (!_initialized) {
-      return Container(
-        height: 230,
-        color: Colors.black,
-        child: const Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
+      return AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Container(
+          color: Colors.black,
+          child: const Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
+        ),
       );
     }
 
     if (_errorText != null) {
-      return Container(
-        height: 230,
-        color: Colors.black,
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 40),
-              const SizedBox(height: 8),
-              Text(
-                'Playback error: $_errorText',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-            ],
+      return AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Container(
+          color: Colors.black,
+          padding: const EdgeInsets.all(16),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 40),
+                const SizedBox(height: 8),
+                Text(
+                  state.tr('This video could not be played directly.', 'এই ভিডিওটি সরাসরি চালানো যাচ্ছে না।'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                      onPressed: () {
+                        setState(() {
+                          _errorText = null;
+                          _initialized = false;
+                        });
+                        _setupPlayer();
+                      },
+                      child: Text(state.tr('Try again', 'আবার চেষ্টা')),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => _openExternal(_args!.url),
+                      child: Text(state.tr('Open in Browser', 'ব্রাউজারে খুলুন')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
 
     if (_isWebMode && _webController != null) {
-      return SizedBox(
-        height: 240,
-        child: WebViewWidget(controller: _webController!),
+      return AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(
+          children: [
+            WebViewWidget(controller: _webController!),
+            if (_webLoading)
+              const ColoredBox(
+                color: Colors.black,
+                child: Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
+              ),
+            if (_webError != null)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.black87,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.public_off, color: Color(0xFFEF4444), size: 36),
+                          const SizedBox(height: 8),
+                          Text(
+                            state.tr('The site blocked the in-app player.', 'সাইটটি ইন-অ্যাপ প্লেয়ারে বাধা দিয়েছে।'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          const SizedBox(height: 8),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                            onPressed: () => _openExternal(_args!.url),
+                            child: Text(state.tr('Open in YouTube', 'ইউটিউবে খুলুন')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       );
     }
 
@@ -296,8 +509,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       onTap: () {
         vc.value.isPlaying ? vc.pause() : vc.play();
       },
+      onLongPressStart: (_) {
+        if (_holdingForSpeed) return;
+        setState(() => _holdingForSpeed = true);
+        vc.setPlaybackSpeed(state.holdSpeed);
+      },
+      onLongPressEnd: (_) {
+        if (!_holdingForSpeed) return;
+        setState(() => _holdingForSpeed = false);
+        vc.setPlaybackSpeed(_speed);
+      },
       child: Container(
-        height: 240,
         color: Colors.black,
         child: Stack(
           alignment: Alignment.center,
@@ -308,7 +530,23 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 child: VideoPlayer(vc),
               ),
             ),
-            if (!vc.value.isPlaying)
+            if (_holdingForSpeed)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${state.holdSpeed}x ▶▶',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+              ),
+            if (!vc.value.isPlaying && !_holdingForSpeed)
               const CircleAvatar(
                 radius: 28,
                 backgroundColor: Color(0xCCEF4444),
@@ -316,6 +554,28 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildWebActions(AppState state) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => _openExternal('https://www.youtube.com/watch?v=${extractYouTubeId(_args!.url) ?? ''}'),
+            icon: const Icon(Icons.smart_display, size: 18),
+            label: Text(state.tr('Open in YouTube', 'ইউটিউবে খুলুন')),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => _openExternal(_args!.url),
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: Text(state.tr('Open in Chrome', 'Chrome-এ খুলুন')),
+          ),
+        ],
       ),
     );
   }
@@ -378,6 +638,74 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             Icon(icon, color: isPrimary ? const Color(0xFFEF4444) : Colors.white),
             const SizedBox(height: 4),
             Text(label, style: TextStyle(fontSize: 12, color: isPrimary ? const Color(0xFFEF4444) : Colors.grey)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FullscreenVideo extends StatefulWidget {
+  const _FullscreenVideo({required this.controller});
+
+  final VideoPlayerController controller;
+
+  @override
+  State<_FullscreenVideo> createState() => _FullscreenVideoState();
+}
+
+class _FullscreenVideoState extends State<_FullscreenVideo> {
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        onTap: () {
+          final vc = widget.controller;
+          vc.value.isPlaying ? vc.pause() : vc.play();
+        },
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: widget.controller.value.aspectRatio > 0
+                    ? widget.controller.value.aspectRatio
+                    : 16 / 9,
+                child: VideoPlayer(widget.controller),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              left: 12,
+              child: IconButton(
+                icon: const Icon(Icons.close_fullscreen, color: Colors.white),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+            if (!widget.controller.value.isPlaying)
+              const CircleAvatar(
+                radius: 30,
+                backgroundColor: Color(0xCCEF4444),
+                child: Icon(Icons.play_arrow_rounded, size: 42, color: Colors.white),
+              ),
           ],
         ),
       ),

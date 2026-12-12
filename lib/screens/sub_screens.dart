@@ -478,3 +478,307 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
     );
   }
 }
+
+class TrashScreen extends StatelessWidget {
+  const TrashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppStateScope.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF131317),
+        title: Text(
+          state.tr('Deleted downloads', 'মুছে ফেলা ডাউনলোড'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        actions: [
+          if (state.trash.isNotEmpty)
+            TextButton(
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: const Color(0xFF1F1F24),
+                    title: Text(state.tr('Empty Trash?', 'ট্র্যাশ খালি করবেন?')),
+                    content: Text(
+                      state.tr(
+                        'Every file in the Trash will be deleted from this phone.',
+                        'ট্র্যাশে থাকা সব ফাইল ফোন থেকে মুছে যাবে।',
+                      ),
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: Text(state.tr('Cancel', 'বাতিল')),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(
+                          state.tr('Empty', 'খালি করুন'),
+                          style: const TextStyle(color: Color(0xFFEF4444)),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true) {
+                  await state.emptyTrash();
+                  if (context.mounted) {
+                    showAppSnackBar(context, state.tr('Trash emptied.', 'ট্র্যাশ খালি হয়েছে।'));
+                  }
+                }
+              },
+              child: Text(
+                state.tr('Empty', 'খালি করুন'),
+                style: const TextStyle(color: Color(0xFFEF4444)),
+              ),
+            ),
+        ],
+      ),
+      body: state.trash.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.delete_outline, size: 52, color: Colors.grey),
+                    const SizedBox(height: 10),
+                    Text(
+                      state.tr('Trash is empty', 'ট্র্যাশ খালি'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      state.tr(
+                        'Deleted downloads stay here so you can restore them.',
+                        'মুছে ফেলা ডাউনলোড এখানে থাকে, চাইলে ফিরিয়ে নিতে পারবেন।',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+              itemCount: state.trash.length,
+              itemBuilder: (_, i) {
+                final task = state.trash[i];
+                return Card(
+                  color: const Color(0xFF1F1F24),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        task.thumbnailAsset,
+                        width: 52,
+                        height: 40,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          width: 52,
+                          height: 40,
+                          color: const Color(0xFF131317),
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      task.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      '${task.quality} • ${formatBytes(task.totalBytes)} • ${task.createdAt}',
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: state.tr('Restore', 'ফিরিয়ে আনুন'),
+                          icon: const Icon(Icons.restore, color: Color(0xFF10B981)),
+                          onPressed: () async {
+                            await state.restoreDownload(task.id);
+                            if (context.mounted) {
+                              showAppSnackBar(context, state.tr('Restored to Downloads.', 'ডাউনলোডে ফিরিয়ে আনা হয়েছে।'));
+                            }
+                          },
+                        ),
+                        IconButton(
+                          tooltip: state.tr('Delete forever', 'চিরতরে মুছুন'),
+                          icon: const Icon(Icons.delete_forever, color: Color(0xFFEF4444)),
+                          onPressed: () async {
+                            await state.deleteFromTrash(task.id);
+                            if (context.mounted) {
+                              showAppSnackBar(context, state.tr('File deleted forever.', 'ফাইলটি চিরতরে মুছে গেছে।'));
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class HowToDownloadScreen extends StatelessWidget {
+  const HowToDownloadScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppStateScope.of(context);
+
+    final steps = <List<String>>[
+      [
+        state.tr(
+          'Open the site in the RJ Vibe Browser',
+          'RJ Vibe ব্রাউজারে সাইটটি খুলুন',
+        ),
+        state.tr(
+          'Tap the Browser tab and paste the video page link, or open it from the speed-dial shortcuts.',
+          'ব্রাউজার ট্যাবে গিয়ে ভিডিও পেজের লিংক পেস্ট করুন, অথবা শর্টকাট থেকে সাইট খুলুন।',
+        ),
+      ],
+      [
+        state.tr('Play the video once', 'ভিডিওটি একবার চালান'),
+        state.tr(
+          'RJ Vibe reads the media stream from the page automatically. A red "Download this video" button appears at the bottom.',
+          'RJ Vibe নিজেই পেজ থেকে ভিডিও স্ট্রিম খুঁজে নেয়। নিচে লাল "এই ভিডিও ডাউনলোড" বাটন দেখাবে।',
+        ),
+      ],
+      [
+        state.tr('Pick a quality and tap Download', 'কোয়ালিটি বেছে Download চাপুন'),
+        state.tr(
+          'YouTube shows every available video and audio format with real file sizes. Other sites download the best stream found.',
+          'YouTube-এ সব ভিডিও ও অডিও ফরম্যাট আসল ফাইল সাইজসহ দেখাবে। অন্য সাইটে পাওয়া সেরা স্ট্রিম ডাউনলোড হবে।',
+        ),
+      ],
+      [
+        state.tr('Watch offline from Downloads', 'Downloads থেকে অফলাইনে দেখুন'),
+        state.tr(
+          'Finished files play inside RJ Vibe. Tap "Open with…" to use MX Player or your gallery app.',
+          'ডাউনলোড শেষ হলে RJ Vibe-এ চালাতে পারবেন। MX Player বা গ্যালারিতে খুলতে "অন্য অ্যাপে খুলুন" চাপুন।',
+        ),
+      ],
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF131317),
+        title: Text(
+          state.tr('How to download', 'কীভাবে ডাউনলোড করবেন'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF3B1D5E), Color(0xFF1F1F24)]),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.download_for_offline, color: Color(0xFFC084FC), size: 30),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    state.tr(
+                      'Everything downloads on this phone — no server, no extra app.',
+                      'সবকিছু এই ফোনেই ডাউনলোড হয় — কোনো সার্ভার বা আলাদা অ্যাপ লাগে না।',
+                    ),
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          for (var i = 0; i < steps.length; i++)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1F1F24),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: const Color(0xFFEF4444),
+                    child: Text(
+                      '${i + 1}',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(steps[i][0], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        const SizedBox(height: 4),
+                        Text(steps[i][1], style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+          Text(
+            state.tr('Supported right now', 'এখন যে সাইটগুলো কাজ করে'),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: const [
+              'YouTube',
+              'Facebook',
+              'TikTok',
+              'Instagram',
+              'Dailymotion',
+              'Vimeo',
+              'Archive.org',
+              'Twitter / X',
+              '.mp4 links',
+              'HLS (.m3u8)',
+            ]
+                .map((name) => Chip(
+                      label: Text(name, style: const TextStyle(fontSize: 11)),
+                      backgroundColor: const Color(0xFF1F1F24),
+                      side: const BorderSide(color: Colors.white12),
+                    ))
+                .toList(),
+          ),
+          const SizedBox(height: 18),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.popUntil(context, (r) => r.settings.name == '/main' || r.isFirst);
+              state.setTab(1);
+            },
+            icon: const Icon(Icons.download_rounded, color: Color(0xFFEF4444)),
+            label: Text(state.tr('Open Downloads', 'ডাউনলোড খুলুন')),
+          ),
+        ],
+      ),
+    );
+  }
+}

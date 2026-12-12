@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:open_filex/open_filex.dart';
 import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
@@ -300,21 +303,41 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   } else if (action == 'vault') {
                     state.togglePrivateVault(task.id);
                     showAppSnackBar(context, state.tr('Moved to Private Vault', 'প্রাইভেট ভল্টে সরানো হয়েছে'));
+                  } else if (action == 'open') {
+                    final file = File(task.filePath);
+                    if (!await file.exists()) {
+                      if (context.mounted) {
+                        showAppSnackBar(
+                          context,
+                          state.tr('File is missing on the device. Retry the download.', 'ফাইলটি ফোনে নেই। আবার ডাউনলোড করুন।'),
+                          isError: true,
+                        );
+                      }
+                      return;
+                    }
+                    await OpenFilex.open(task.filePath);
                   } else if (action == 'copy') {
                     await Clipboard.setData(ClipboardData(text: task.url));
                     if (context.mounted) showAppSnackBar(context, state.tr('URL copied', 'লিংক কপি হয়েছে'));
                   } else if (action == 'delete') {
                     await state.deleteDownload(task.id);
+                    if (context.mounted) {
+                      showAppSnackBar(
+                        context,
+                        state.tr('Moved to Trash — restore it from Settings.', 'ট্র্যাশে সরানো হয়েছে — Settings থেকে ফেরানো যাবে।'),
+                      );
+                    }
                   }
                 },
                 itemBuilder: (_) => [
                   if (isDone) PopupMenuItem(value: 'play', child: Text(state.tr('Play Offline', 'অফলাইনে চালান'))),
+                  if (isDone) PopupMenuItem(value: 'open', child: Text(state.tr('Open with…', 'অন্য অ্যাপে খুলুন'))),
                   if (isRunning) PopupMenuItem(value: 'cancel', child: Text(state.tr('Cancel', 'বাতিল'))),
                   if (task.status == DownloadStatus.failed || task.status == DownloadStatus.paused)
                     PopupMenuItem(value: 'retry', child: Text(state.tr('Retry', 'আবার চেষ্টা করুন'))),
                   if (isDone) PopupMenuItem(value: 'vault', child: Text(state.tr('Move to Private Vault', 'ভল্টে লুকান'))),
                   PopupMenuItem(value: 'copy', child: Text(state.tr('Copy URL', 'লিংক কপি'))),
-                  PopupMenuItem(value: 'delete', child: Text(state.tr('Delete', 'ডিলিট'), style: const TextStyle(color: Color(0xFFEF4444)))),
+                  PopupMenuItem(value: 'delete', child: Text(state.tr('Move to Trash', 'ট্র্যাশে সরান'), style: const TextStyle(color: Color(0xFFEF4444)))),
                 ],
               ),
               onTap: isDone

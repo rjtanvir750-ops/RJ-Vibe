@@ -4,6 +4,7 @@ import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
+import '../widgets/hero_video.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -47,6 +48,18 @@ class _HomeScreenState extends State<HomeScreen> {
         url: item.playableUrl,
         thumbnailAsset: item.thumbnailAsset,
         durationSec: item.durationSec,
+      ),
+    );
+  }
+
+  void _openHero(BuildContext context) {
+    Navigator.pushNamed(
+      context,
+      '/player',
+      arguments: const PlayerRouteArgs(
+        title: heroPreviewTitle,
+        url: heroPreviewUrl,
+        durationSec: 15,
       ),
     );
   }
@@ -146,6 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 110),
         children: [
+          HeroVideo(onOpen: () => _openHero(context)),
           if (_showSearch)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),

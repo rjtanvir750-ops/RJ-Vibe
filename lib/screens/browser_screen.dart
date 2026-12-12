@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../data/seed_data.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
@@ -18,15 +22,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   bool _isWebViewOpen = false;
   bool _desktopMode = false;
+  bool _incognito = false;
   int _loadingProgress = 0;
   String _currentUrl = '';
   String _currentTitle = 'RJ Vibe Browser';
   String? _detectedMediaUrl;
+  List<String> _mediaCandidates = [];
   AppState? _attachedState;
 
   WebViewController _ensureWebController() {
     if (_webController != null) return _webController!;
-    _webController = WebViewController()
+    final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF131317))
       ..setNavigationDelegate(
@@ -40,22 +46,26 @@ class _BrowserScreenState extends State<BrowserScreen> {
               _currentUrl = url;
               _addressController.text = url;
               _detectedMediaUrl = isDirectMediaUrl(url) ? url : null;
+              _mediaCandidates = [];
             });
           },
           onPageFinished: (url) async {
             final title = await _webController?.getTitle() ?? url;
             if (!mounted) return;
-            _attachedState?.recordHistory(url, title);
+            if (!_incognito) _attachedState?.recordHistory(url, title);
             setState(() {
               _currentUrl = url;
               _currentTitle = title;
               _addressController.text = url;
             });
-            _scanForVideoSource();
+            _scanForVideoSources();
           },
           onNavigationRequest: (request) {
             final state = _attachedState;
             if (state != null && state.shouldBlockUrl(request.url)) {
+              showAppSnackBar(context, request.url.contains('porn') || request.url.contains('xxx')
+                  ? 'Blocked by Safe content filter'
+                  : 'Blocked by AdBlock shield');
               return NavigationDecision.prevent;
             }
             if (isDirectMediaUrl(request.url)) {
@@ -65,7 +75,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
           },
         ),
       );
-    return _webController!;
+
+    final platform = controller.platform;
+    if (platform is AndroidWebViewController) {
+      platform.setMediaPlaybackRequiresUserGesture(false);
+    }
+
+    _webController = controller;
+    return controller;
   }
 
   @override
@@ -100,19 +117,48 @@ class _BrowserScreenState extends State<BrowserScreen> {
     super.dispose();
   }
 
-  Future<void> _scanForVideoSource() async {
+  Future<void> _scanForVideoSources() async {
     final wc = _webController;
     if (wc == null) return;
+
+    const script = '''
+(function(){
+  var urls = [];
+  function push(u){ if(!u) return; if(u.indexOf('blob:')===0 || u.indexOf('data:')===0) return; if(urls.indexOf(u)<0) urls.push(u); }
+  document.querySelectorAll('video').forEach(function(v){
+    try { v.setAttribute('playsinline',''); v.setAttribute('autoplay',''); if(v.paused) { v.play().catch(function(){}); } } catch(e){}
+    push(v.currentSrc); push(v.src);
+  });
+  document.querySelectorAll('video source').forEach(function(s){ push(s.src); });
+  try {
+    performance.getEntriesByType('resource').forEach(function(r){
+      if(/\\.(mp4|m3u8|mpd|webm|m4a|mp3)(\\?|#|\$)/i.test(r.name)) push(r.name);
+    });
+  } catch(e){}
+  return JSON.stringify(urls.slice(0, 12));
+})()
+''';
+
     try {
-      final res = await wc.runJavaScriptReturningResult(
-        '(function(){var v=document.querySelector("video");if(v&&v.currentSrc&&v.currentSrc.indexOf("http")===0)return v.currentSrc;var s=document.querySelector("video source");if(s&&s.src&&s.src.indexOf("http")===0)return s.src;return "";})()',
-      );
-      var clean = res.toString();
-      if (clean.startsWith('"') && clean.endsWith('"') && clean.length >= 2) {
-        clean = clean.substring(1, clean.length - 1);
+      final raw = await wc.runJavaScriptReturningResult(script);
+      var text = raw.toString();
+      if (text.startsWith('"') && text.endsWith('"')) {
+        text = text.substring(1, text.length - 1);
+        text = text.replaceAll(r'\"', '"');
       }
-      if (clean.startsWith('http') && mounted) {
-        setState(() => _detectedMediaUrl = clean);
+      final decoded = jsonDecode(text);
+      if (decoded is List) {
+        final urls = decoded.map((e) => e.toString()).where((e) => e.startsWith('http')).toList();
+        if (!mounted) return;
+        setState(() {
+          _mediaCandidates = urls;
+          if (urls.isNotEmpty) {
+            _detectedMediaUrl = urls.firstWhere(
+              (u) => u.toLowerCase().contains('.m3u8') || u.toLowerCase().contains('.mp4'),
+              orElse: () => urls.first,
+            );
+          }
+        });
       }
     } catch (_) {}
   }
@@ -121,13 +167,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final trimmed = rawInput.trim();
     if (trimmed.isEmpty) return;
 
+    final state = _attachedState;
     String targetUrl;
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       targetUrl = trimmed;
     } else if (!trimmed.contains(' ') && trimmed.contains('.')) {
       targetUrl = 'https://$trimmed';
     } else {
-      targetUrl = 'https://www.google.com/search?q=${Uri.encodeComponent(trimmed)}';
+      final engine = state?.activeSearchEngine ?? searchEngines.first;
+      targetUrl = engine.queryUrl(trimmed);
     }
 
     final wc = _ensureWebController();
@@ -136,6 +184,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _currentUrl = targetUrl;
       _addressController.text = targetUrl;
       _detectedMediaUrl = isDirectMediaUrl(targetUrl) ? targetUrl : null;
+      _mediaCandidates = [];
     });
     wc.loadRequest(Uri.parse(targetUrl));
   }
@@ -154,10 +203,50 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
+  void _newTab() {
+    setState(() {
+      _isWebViewOpen = false;
+      _currentUrl = '';
+      _currentTitle = 'RJ Vibe Browser';
+      _detectedMediaUrl = null;
+      _mediaCandidates = [];
+      _addressController.clear();
+    });
+  }
+
+  Future<void> _clearCache() async {
+    final wc = _webController;
+    await wc?.clearCache();
+    await wc?.clearLocalStorage();
+    await WebViewCookieManager().clearCookies();
+    if (mounted) showAppSnackBar(context, 'Browser cache & cookies cleared');
+  }
+
+  /// The link used by the always-visible download button.
+  String get _downloadTarget {
+    if (_detectedMediaUrl != null && _detectedMediaUrl!.isNotEmpty) return _detectedMediaUrl!;
+    if (_mediaCandidates.isNotEmpty) return _mediaCandidates.first;
+    return _currentUrl;
+  }
+
+  void _openDownloadSheet(BuildContext context, AppState state, {String? url}) {
+    final target = url ?? _downloadTarget;
+    if (target.isEmpty) {
+      showAppSnackBar(context, state.tr('Open a page or video first.', 'আগে কোনো পেজ বা ভিডিও খুলুন।'));
+      return;
+    }
+    showDownloadOptionsSheet(
+      context,
+      title: _currentTitle.isEmpty ? 'RJ Vibe video' : _currentTitle,
+      url: target,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
     final bookmarked = _currentUrl.isNotEmpty && state.isBookmarked(_currentUrl);
+    final engine = state.activeSearchEngine;
 
     return Scaffold(
       appBar: AppBar(
@@ -171,12 +260,15 @@ class _BrowserScreenState extends State<BrowserScreen> {
             onSubmitted: _navigateToInput,
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
-              hintText: state.tr('Search Google or type URL...', 'গুগলে খুঁজুন বা URL লিখুন...'),
-              prefixIcon: Icon(
-                state.isAdBlockEnabled ? Icons.shield : Icons.search,
-                size: 18,
-                color: state.isAdBlockEnabled ? Colors.greenAccent : Colors.grey,
+              hintText: state.tr('Search ${engine.name} or type URL', '${engine.name}-এ খুঁজুন বা URL লিখুন'),
+              prefixIcon: GestureDetector(
+                onTap: () => _showEnginePicker(context, state),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: _engineBadge(engine),
+                ),
               ),
+              suffixIcon: const Icon(Icons.search, size: 18),
               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               filled: true,
               fillColor: const Color(0xFF1F1F24),
@@ -188,6 +280,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
         ),
         actions: [
+          if (_incognito)
+            const Padding(
+              padding: EdgeInsets.only(right: 4),
+              child: Icon(Icons.visibility_off, color: Color(0xFFC084FC), size: 18),
+            ),
           if (_isWebViewOpen)
             IconButton(
               icon: Icon(
@@ -216,25 +313,86 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
         ],
       ),
-      floatingActionButton: _isWebViewOpen && _detectedMediaUrl != null
-          ? Padding(
+      floatingActionButton: Padding(
               padding: const EdgeInsets.only(bottom: 76),
               child: FloatingActionButton.extended(
                 backgroundColor: const Color(0xFFEF4444),
                 icon: const Icon(Icons.download_rounded, color: Colors.white),
                 label: Text(
-                  state.tr('Media Detected', 'মিডিয়া পাওয়া গেছে'),
+                  _detectedMediaUrl != null
+                      ? state.tr('Download this video', 'এই ভিডিও ডাউনলোড')
+                      : state.tr('Download', 'ডাউনলোড'),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                 ),
-                onPressed: () => showDownloadOptionsSheet(
-                  context,
-                  title: _currentTitle,
-                  url: _detectedMediaUrl!,
-                ),
+                onPressed: () => _isWebViewOpen
+                    ? _openDownloadSheet(context, state)
+                    : _askForLink(context, state),
               ),
-            )
-          : null,
+            ),
     );
+  }
+
+  Future<void> _askForLink(BuildContext context, AppState state) async {
+    final controller = TextEditingController(text: _currentUrl);
+    final link = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1F1F24),
+        title: Text(state.tr('Download from a link', 'লিংক থেকে ডাউনলোড')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: 'https://… .mp4 / .m3u8 / video page',
+            fillColor: const Color(0xFF131317),
+            filled: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(state.tr('Cancel', 'বাতিল'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text(state.tr('Continue', 'চালিয়ে যান'), style: const TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (link == null || link.isEmpty || !context.mounted) return;
+    final parsed = Uri.tryParse(link);
+    final segments = parsed?.pathSegments ?? const <String>[];
+    final rawName = segments.isNotEmpty ? segments.last.split('.').first : '';
+    showDownloadOptionsSheet(
+      context,
+      title: rawName.isEmpty ? 'RJ Vibe video' : rawName,
+      url: link,
+    );
+  }
+
+  Widget _engineBadge(SearchEngineEntry engine) {
+    final color = _hexColor(engine.color);
+    return Container(
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Center(
+        child: Text(
+          engine.name.substring(0, 1),
+          style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 14),
+        ),
+      ),
+    );
+  }
+
+  Color _hexColor(String hex) {
+    final cleaned = hex.replaceFirst('#', '');
+    return Color(int.parse('FF$cleaned', radix: 16));
   }
 
   Widget _buildWebViewBody(AppState state) {
@@ -268,10 +426,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ),
               IconButton(
                 icon: const Icon(Icons.home_outlined),
-                onPressed: () => setState(() {
-                  _isWebViewOpen = false;
-                  _addressController.clear();
-                }),
+                onPressed: _newTab,
               ),
               IconButton(
                 icon: const Icon(Icons.refresh),
@@ -279,11 +434,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ),
               IconButton(
                 icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444)),
-                onPressed: () => showDownloadOptionsSheet(
-                  context,
-                  title: _currentTitle,
-                  url: _detectedMediaUrl ?? _currentUrl,
-                ),
+                onPressed: () => _openDownloadSheet(context, state),
               ),
             ],
           ),
@@ -296,6 +447,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
       children: [
+        if (_incognito)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0x332A1A3E),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0x66C084FC)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.visibility_off, size: 16, color: Color(0xFFC084FC)),
+                SizedBox(width: 8),
+                Text('Incognito mode — history is not saved', style: TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -319,7 +487,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                     Text(
-                      '${state.adsBlockedCount} ${state.tr('ads/trackers blocked', 'টি অ্যাড/ট্র্যাকার ব্লক হয়েছে')}',
+                      '${state.adsBlockedCount} ${state.tr('ads/trackers blocked', 'টি অ্যাড/ট্র্যাকার ব্লক হয়েছে')}${state.safeContent ? ' • Safe filter ON' : ''}',
                       style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                   ],
@@ -402,21 +570,77 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  void _showEnginePicker(BuildContext context, AppState state) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1F1F24),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Text(
+              state.tr('CHOOSE SEARCH ENGINE', 'সার্চ ইঞ্জিন বাছুন'),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Colors.grey),
+            ),
+          ),
+          ...searchEngines.map((engine) {
+            final selected = engine.id == state.searchEngineId;
+            return ListTile(
+              leading: _engineBadge(engine),
+              title: Text(engine.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(engine.host, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              trailing: selected ? const Icon(Icons.check, color: Color(0xFFEF4444)) : null,
+              onTap: () {
+                state.setSearchEngine(engine.id);
+                Navigator.pop(ctx);
+              },
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   void _showBrowserMenu(BuildContext context, AppState state) {
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1F1F24),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => ListView(
         shrinkWrap: true,
         children: [
-          SwitchListTile(
-            value: _desktopMode,
-            activeColor: const Color(0xFFEF4444),
-            secondary: const Icon(Icons.desktop_windows, color: Colors.white70),
-            title: Text(state.tr('Desktop Mode', 'ডেস্কটপ মোড')),
-            onChanged: (_) {
+          ListTile(
+            leading: const Icon(Icons.add, color: Colors.white70),
+            title: Text(state.tr('New tab', 'নতুন ট্যাব')),
+            onTap: () {
               Navigator.pop(ctx);
-              _toggleDesktopMode();
+              _newTab();
+            },
+          ),
+          SwitchListTile(
+            value: _incognito,
+            activeColor: const Color(0xFFC084FC),
+            secondary: const Icon(Icons.visibility_off, color: Colors.white70),
+            title: Text(state.tr('Incognito mode', 'ইনকগনিটো মোড')),
+            subtitle: Text(
+              state.tr('No history is saved', 'ইতিহাস সেভ হবে না'),
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            onChanged: (v) {
+              setState(() => _incognito = v);
+              if (!v) _clearCache();
+              Navigator.pop(ctx);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.download_outlined, color: Colors.white70),
+            title: Text(state.tr('Downloads', 'ডাউনলোড')),
+            onTap: () {
+              Navigator.pop(ctx);
+              state.setTab(1);
             },
           ),
           ListTile(
@@ -428,29 +652,111 @@ class _BrowserScreenState extends State<BrowserScreen> {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.auto_awesome, color: Colors.amber),
-            title: const Text('50 Free Viral AI & GitHub Models'),
+            leading: const Icon(Icons.star, color: Colors.white70),
+            title: Text('${state.tr('Bookmarks', 'বুকমার্কস')} (${state.bookmarks.length})'),
             onTap: () {
               Navigator.pop(ctx);
-              Navigator.pushNamed(context, '/ai-models');
+              _showBookmarksSheet(context, state);
             },
           ),
           ListTile(
             leading: const Icon(Icons.public, color: Color(0xFFEF4444)),
-            title: const Text('Site Directory (100+ Portals)'),
+            title: Text(state.tr('Supported sites', 'সাপোর্টেড সাইট')),
             onTap: () {
               Navigator.pop(ctx);
               Navigator.pushNamed(context, '/site-directory');
             },
           ),
           ListTile(
+            leading: const Icon(Icons.person, color: Colors.white70),
+            title: Text(state.tr('Site accounts', 'সাইট অ্যাকাউন্ট')),
+            onTap: () {
+              Navigator.pop(ctx);
+              Navigator.pushNamed(context, '/profile');
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.shield, color: Colors.green),
-            title: const Text('AdBlock & Privacy DNS'),
+            title: Text(state.tr('AdBlock DNS', 'অ্যাডব্লক DNS')),
+            subtitle: Text(
+              state.isAdBlockEnabled ? state.activeDnsProfile.name : state.tr('Off', 'বন্ধ'),
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
             onTap: () {
               Navigator.pop(ctx);
               Navigator.pushNamed(context, '/adblock-dns');
             },
           ),
+          SwitchListTile(
+            value: state.safeContent,
+            activeColor: const Color(0xFFEF4444),
+            secondary: const Icon(Icons.lock_outline, color: Colors.white70),
+            title: Text(state.tr('Safe content filter', 'সেফ কনটেন্ট ফিল্টার')),
+            onChanged: (v) {
+              state.setSafeContent(v);
+              Navigator.pop(ctx);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.cleaning_services, color: Colors.white70),
+            title: Text(state.tr('Clear cache', 'ক্যাশে মুছুন')),
+            onTap: () {
+              Navigator.pop(ctx);
+              _clearCache();
+            },
+          ),
+          SwitchListTile(
+            value: _desktopMode,
+            activeColor: const Color(0xFFEF4444),
+            secondary: const Icon(Icons.desktop_windows, color: Colors.white70),
+            title: Text(state.tr('Desktop mode', 'ডেস্কটপ মোড')),
+            onChanged: (_) {
+              Navigator.pop(ctx);
+              _toggleDesktopMode();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBookmarksSheet(BuildContext context, AppState state) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1F1F24),
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: Text(state.tr('Bookmarks', 'বুকমার্কস'), style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          if (state.bookmarks.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(state.tr('No bookmarks yet.', 'কোনো বুকমার্ক নেই।'), style: const TextStyle(color: Colors.grey)),
+            )
+          else
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: state.bookmarks.length,
+                itemBuilder: (_, i) {
+                  final entry = state.bookmarks[i];
+                  return ListTile(
+                    title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(entry.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.grey),
+                      onPressed: () => state.toggleBookmark(entry.url, entry.title),
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _navigateToInput(entry.url);
+                    },
+                  );
+                },
+              ),
+            ),
         ],
       ),
     );

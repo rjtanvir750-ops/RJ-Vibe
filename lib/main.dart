@@ -68,6 +68,8 @@ class _RJVibeAppState extends State<RJVibeApp> {
           '/adblock-dns': (context) => const AdBlockDnsScreen(),
           '/site-directory': (context) => const SiteDirectoryScreen(),
           '/ai-models': (context) => const AIModelsDirectoryScreen(),
+          '/trash': (context) => const TrashScreen(),
+          '/how-to-download': (context) => const HowToDownloadScreen(),
         },
       ),
     );
