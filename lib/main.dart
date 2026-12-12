@@ -9,6 +9,7 @@ import 'screens/private_vault_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/status_saver_screen.dart';
 import 'screens/sub_screens.dart';
 import 'screens/video_player_screen.dart';
 import 'state/app_state.dart';
@@ -62,6 +63,7 @@ class _RJVibeAppState extends State<RJVibeApp> {
           '/main': (context) => const MainNavigationShell(),
           '/player': (context) => const VideoPlayerScreen(),
           '/vault': (context) => const PrivateVaultScreen(),
+          '/status-saver': (context) => const StatusSaverScreen(),
           '/profile': (context) => const ProfileScreen(),
           '/download-settings': (context) => const DownloadSettingsScreen(),
           '/player-settings': (context) => const PlayerSettingsScreen(),

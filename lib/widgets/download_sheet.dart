@@ -55,6 +55,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
   List<YoutubeFormat> _formats = [];
   YoutubeFormat? _selected;
   bool _saveToVault = false;
+  bool _trimOn = false;
+  double _trimStart = 0;
+  double _trimEnd = 0;
   bool _started = false;
 
   late bool _isYoutube;
@@ -74,6 +77,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     _isDirect = isDirectMediaUrl(widget.url);
     _directExt = _extensionOf(widget.url);
     final state = AppStateScope.of(context);
+    if (widget.durationSec > 0) _trimEnd = widget.durationSec.toDouble();
     _quality = state.preferredQuality;
     _format = state.preferredFormat;
     if (_isYoutube) {
@@ -151,6 +155,12 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     final state = _state;
     final rootContext = Navigator.of(context, rootNavigator: true).context;
     DownloadStartOutcome outcome;
+    final trimStart = (_trimOn && widget.durationSec > 0)
+        ? _trimStart.round().clamp(0, widget.durationSec)
+        : 0;
+    final trimEnd = (_trimOn && widget.durationSec > 0)
+        ? _trimEnd.round().clamp(trimStart + 1, widget.durationSec)
+        : 0;
     if (_isYoutube) {
       final choice = _selected;
       if (choice == null) {
@@ -168,6 +178,8 @@ class _DownloadSheetState extends State<_DownloadSheet> {
         durationSec: widget.durationSec,
         isPrivate: _saveToVault,
         hls: choice.isHls,
+        trimStartSec: trimStart,
+        trimEndSec: trimEnd,
       );
     } else {
       outcome = await state.startDownload(
@@ -178,6 +190,8 @@ class _DownloadSheetState extends State<_DownloadSheet> {
         format: _format,
         durationSec: widget.durationSec,
         isPrivate: _saveToVault,
+        trimStartSec: trimStart,
+        trimEndSec: trimEnd,
       );
     }
 
@@ -303,6 +317,89 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 ],
               ),
               const SizedBox(height: 14),
+
+              if (widget.durationSec > 0) ...[
+                GestureDetector(
+                  onTap: () => setState(() => _trimOn = !_trimOn),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF15151C),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _trimOn ? const Color(0xFFEF4444) : Colors.white10,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.content_cut_rounded, color: Color(0xFFEF4444), size: 18),
+                        const SizedBox(width: 8),
+                        Text(
+                          state.tr('Trim video', 'ভিডিও ট্রিম করুন'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                        const Spacer(),
+                        Text(
+                          _trimOn
+                              ? '${formatDuration(_trimStart.round())} → ${formatDuration(_trimEnd.round())}'
+                              : state.tr('Cut start & end', 'শুরু ও শেষ কাটুন'),
+                          style: const TextStyle(color: Colors.grey, fontSize: 11),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          _trimOn ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                          color: Colors.grey,
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_trimOn) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Text(state.tr('Start', 'শুরু'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                      const Spacer(),
+                      Text(
+                        formatDuration(_trimStart.round()),
+                        style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    value: _trimStart.clamp(0, widget.durationSec.toDouble()),
+                    min: 0,
+                    max: widget.durationSec.toDouble(),
+                    activeColor: const Color(0xFFEF4444),
+                    inactiveColor: Colors.white24,
+                    onChanged: (v) => setState(
+                      () => _trimStart = v.clamp(0, (_trimEnd - 1).clamp(0, widget.durationSec.toDouble())).toDouble(),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Text(state.tr('End', 'শেষ'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                      const Spacer(),
+                      Text(
+                        formatDuration(_trimEnd.round()),
+                        style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    value: _trimEnd.clamp(0, widget.durationSec.toDouble()),
+                    min: 0,
+                    max: widget.durationSec.toDouble(),
+                    activeColor: const Color(0xFFEF4444),
+                    inactiveColor: Colors.white24,
+                    onChanged: (v) => setState(
+                      () => _trimEnd = v.clamp((_trimStart + 1).clamp(0, widget.durationSec.toDouble()), widget.durationSec.toDouble()).toDouble(),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+              ],
 
               if (_isYoutube) ...[
                 if (_loading)

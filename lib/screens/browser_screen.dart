@@ -527,6 +527,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             _siteIcon(context, 'TikTok', Icons.music_note, Colors.black, url: 'https://www.tiktok.com'),
             _siteIcon(context, 'Twitter/X', Icons.close, Colors.black, url: 'https://x.com'),
             _siteIcon(context, 'SoundCloud', Icons.cloud, const Color(0xFFFF5500), url: 'https://soundcloud.com'),
+            _siteIcon(context, 'Status Saver', Icons.chat_bubble_rounded, const Color(0xFF25D366), route: '/status-saver'),
             ...state.customShortcuts.map(
               (e) => _siteIcon(
                 context,

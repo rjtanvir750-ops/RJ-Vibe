@@ -45,4 +45,46 @@ class MediaConverter {
       return null;
     }
   }
+
+  /// Trims [inputPath] from [startSec] to [endSec] by stream copy and
+  /// replaces the original file with the trimmed result (same path).
+  /// Returns the path on success, null on failure (original untouched
+  /// unless the final replace already happened).
+  Future<String?> trimFile(String inputPath, int startSec, int endSec) async {
+    try {
+      final input = File(inputPath);
+      if (!await input.exists() || endSec <= startSec || startSec < 0) {
+        return null;
+      }
+      final dot = inputPath.lastIndexOf('.');
+      final ext = dot > 0 ? inputPath.substring(dot) : '.mp4';
+      final tmpPath = '$inputPath.trimtmp$ext';
+
+      final session = await FFmpegKit.executeWithArguments([
+        '-y',
+        '-i',
+        inputPath,
+        '-ss',
+        '$startSec',
+        '-to',
+        '$endSec',
+        '-c',
+        'copy',
+        tmpPath,
+      ]);
+      final state = await session.getState();
+      final tmp = File(tmpPath);
+      if (state.name != 'completed' ||
+          !await tmp.exists() ||
+          await tmp.length() == 0) {
+        if (await tmp.exists()) await tmp.delete();
+        return null;
+      }
+      await input.delete();
+      await tmp.rename(inputPath);
+      return inputPath;
+    } catch (_) {
+      return null;
+    }
+  }
 }

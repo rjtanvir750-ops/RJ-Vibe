@@ -806,6 +806,8 @@ class AppState extends ChangeNotifier {
     String? format,
     int durationSec = 0,
     bool isPrivate = false,
+    int trimStartSec = 0,
+    int trimEndSec = 0,
   }) async {
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return DownloadStartOutcome.needsBrowserOrServer;
@@ -836,6 +838,8 @@ class AppState extends ChangeNotifier {
           durationSec: durationSec,
           isPrivate: isPrivate,
           hls: chosen.isHls,
+          trimStartSec: trimStartSec,
+          trimEndSec: trimEndSec,
         );
       } catch (_) {
         return DownloadStartOutcome.needsBrowserOrServer;
@@ -893,6 +897,8 @@ class AppState extends ChangeNotifier {
       isPrivate: isPrivate,
       durationSec: durationSec,
       source: isHls ? 'hls' : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
+      trimStartSec: trimStartSec,
+      trimEndSec: trimEndSec,
     );
 
     downloads.insert(0, task);
@@ -914,6 +920,8 @@ class AppState extends ChangeNotifier {
     int durationSec = 0,
     bool isPrivate = false,
     bool hls = false,
+    int trimStartSec = 0,
+    int trimEndSec = 0,
   }) async {
     final cleanUrl = url.trim();
     final alreadyRunning = downloads.any(
@@ -946,6 +954,8 @@ class AppState extends ChangeNotifier {
       durationSec: durationSec,
       streamTag: streamTag,
       source: hls ? 'youtube_hls' : 'youtube',
+      trimStartSec: trimStartSec,
+      trimEndSec: trimEndSec,
     );
 
     downloads.insert(0, task);
@@ -1008,6 +1018,7 @@ class AppState extends ChangeNotifier {
       );
 
       await _tryRemuxToMp4(task);
+      await _tryTrim(task);
 
       if (downloadCaptions) {
         await _youtube.downloadCaptions(
@@ -1033,6 +1044,21 @@ class AppState extends ChangeNotifier {
   /// After an HLS download finishes as .ts, remux it into a single .mp4
   /// (stream copy via FFmpegKit, no re-encode). Keeps the .ts when the
   /// conversion is not possible on the device.
+  /// Trims a finished download to the range picked in the download
+  /// sheet (stream copy via FFmpegKit). Keeps the full file on failure.
+  Future<void> _tryTrim(DownloadTask task) async {
+    final start = task.trimStartSec;
+    final end = task.trimEndSec;
+    if (end <= start || start < 0) return;
+    final result = await _converter.trimFile(task.filePath, start, end);
+    if (result == null) return;
+    _updateTask(
+      task.id,
+      (t) => t.copyWith(durationSec: end - start),
+      persist: true,
+    );
+  }
+
   Future<void> _tryRemuxToMp4(DownloadTask task) async {
     if (!task.filePath.toLowerCase().endsWith('.ts')) return;
     final mp4 = await _converter.remuxTsToMp4(task.filePath);
@@ -1095,6 +1121,7 @@ class AppState extends ChangeNotifier {
         persist: true,
       );
       await _tryRemuxToMp4(task);
+      await _tryTrim(task);
     } catch (e) {
       _updateTask(
         task.id,
@@ -1147,6 +1174,7 @@ class AppState extends ChangeNotifier {
         ),
         persist: true,
       );
+      await _tryTrim(task);
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) {
         _updateTask(

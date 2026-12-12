@@ -66,6 +66,8 @@ class DownloadTask {
   final String? errorMessage;
   final int streamTag;
   final String source;
+  final int trimStartSec;
+  final int trimEndSec;
 
   const DownloadTask({
     required this.id,
@@ -84,12 +86,17 @@ class DownloadTask {
     this.durationSec = 0,
     this.errorMessage,
     this.streamTag = 0,
+    this.trimStartSec = 0,
+    this.trimEndSec = 0,
     this.source = 'direct',
   });
 
   DownloadTask copyWith({
     String? filePath,
     String? format,
+    int? durationSec,
+    int? trimStartSec,
+    int? trimEndSec,
     int? totalBytes,
     int? downloadedBytes,
     double? progress,
@@ -112,7 +119,9 @@ class DownloadTask {
       status: status ?? this.status,
       createdAt: createdAt,
       isPrivate: isPrivate ?? this.isPrivate,
-      durationSec: durationSec,
+      durationSec: durationSec ?? this.durationSec,
+      trimStartSec: trimStartSec ?? this.trimStartSec,
+      trimEndSec: trimEndSec ?? this.trimEndSec,
       errorMessage: errorMessage,
       streamTag: streamTag ?? this.streamTag,
       source: source,
@@ -137,6 +146,8 @@ class DownloadTask {
         'errorMessage': errorMessage,
         'streamTag': streamTag,
         'source': source,
+        'trimStartSec': trimStartSec,
+        'trimEndSec': trimEndSec,
       };
 
   factory DownloadTask.fromJson(Map<String, dynamic> json) {
@@ -163,6 +174,8 @@ class DownloadTask {
       errorMessage: json['errorMessage'] as String?,
       streamTag: (json['streamTag'] as num?)?.toInt() ?? 0,
       source: json['source'] as String? ?? 'direct',
+      trimStartSec: (json['trimStartSec'] as num?)?.toInt() ?? 0,
+      trimEndSec: (json['trimEndSec'] as num?)?.toInt() ?? 0,
     );
   }
 }
