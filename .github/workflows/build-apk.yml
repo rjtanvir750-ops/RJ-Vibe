@@ -62,7 +62,7 @@ jobs:
               at += '\nchaquo {\n    python {\n        version = "3.12"\n        pip {\n            install("yt-dlp")\n        }\n    }\n}\n'
           open(ap, 'w').write(at)
           PYEOF2
-          grep -q "android.newDsl" android/gradle.properties 2>/dev/null || echo "android.newDsl=false" >> android/gradle.properties
+          sed -i 's/^#\{0,1\}android.newDsl=.*/android.newDsl=false/' android/gradle.properties; grep -q "^android.newDsl=false" android/gradle.properties || echo "android.newDsl=false" >> android/gradle.properties
 
       - name: Install dependencies
         run: flutter pub get
