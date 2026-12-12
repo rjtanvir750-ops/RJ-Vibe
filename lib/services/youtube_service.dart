@@ -33,6 +33,38 @@ class YoutubeFormat {
   String get sizeText => bytes > 0 ? formatBytes(bytes) : 'Size calculates live';
 }
 
+/// One video found by an in-app (Home page) search.
+class YoutubeSearchResult {
+  final String id;
+  final String title;
+  final String author;
+  final int durationSec;
+  final int viewCount;
+  final String thumbnailUrl;
+  final String url;
+
+  const YoutubeSearchResult({
+    required this.id,
+    required this.title,
+    required this.author,
+    required this.durationSec,
+    required this.viewCount,
+    required this.thumbnailUrl,
+    required this.url,
+  });
+
+  String get viewsText {
+    if (viewCount <= 0) return '';
+    if (viewCount >= 1000000) {
+      return '${(viewCount / 1000000).toStringAsFixed(1)}M views';
+    }
+    if (viewCount >= 1000) {
+      return '${(viewCount / 1000).toStringAsFixed(1)}K views';
+    }
+    return '$viewCount views';
+  }
+}
+
 /// Resolves YouTube streams on-device (no backend needed) and downloads them.
 class YoutubeService {
   YoutubeExplode? _yt;
@@ -114,6 +146,29 @@ class YoutubeService {
       throw Exception('No playable streams found for this video.');
     }
     return result;
+  }
+
+  /// Searches YouTube so anything typed on the Home page shows results
+  /// right on the Home page (playable and downloadable), with no web
+  /// search engine involved.
+  Future<List<YoutubeSearchResult>> searchVideos(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+    final list = await _client.search.search(trimmed);
+    return list
+        .take(30)
+        .map(
+          (v) => YoutubeSearchResult(
+            id: v.id.value,
+            title: v.title,
+            author: v.author,
+            durationSec: v.duration?.inSeconds ?? 0,
+            viewCount: v.engagement.viewCount,
+            thumbnailUrl: v.thumbnails.highResUrl,
+            url: v.url,
+          ),
+        )
+        .toList();
   }
 
   String _videoNote(String label) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
 import '../state/app_state.dart';
+import '../services/youtube_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
 import '../widgets/hero_video.dart';
@@ -18,6 +19,11 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showSearch = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _searching = false;
+  List<YoutubeSearchResult> _ytResults = const [];
+  String? _ytError;
+  String _submittedQuery = '';
+  int _searchToken = 0;
 
   @override
   void dispose() {
@@ -67,28 +73,195 @@ class _HomeScreenState extends State<HomeScreen> {
   void _handleSearchOrUrlSubmit(BuildContext context, AppState state, String raw) {
     final val = raw.trim();
     if (val.isEmpty) return;
-    if (val.startsWith('http://') || val.startsWith('https://')) {
-      if (isDirectMediaUrl(val)) {
-        Navigator.pushNamed(
-          context,
-          '/player',
-          arguments: PlayerRouteArgs(title: 'Direct Stream', url: val),
+
+    // No Google/web search on Home: a pasted YouTube or direct-media link
+    // plays right here in the app player.
+    if (extractYouTubeId(val) != null || isDirectMediaUrl(val)) {
+      Navigator.pushNamed(
+        context,
+        '/player',
+        arguments: PlayerRouteArgs(
+          title: extractYouTubeId(val) != null
+              ? state.tr('YouTube Video', 'ইউটিউব ভিডিও')
+              : state.tr('Direct Stream', 'সরাসরি স্ট্রিম'),
+          url: val,
+        ),
+      );
+      return;
+    }
+
+    // A pasted website link opens inside the app player (web mode),
+    // still without leaving Home for a search engine.
+    final looksLikeDomain =
+        !val.contains(' ') && val.contains('.') && !val.endsWith('.');
+    if (val.startsWith('http://') ||
+        val.startsWith('https://') ||
+        looksLikeDomain) {
+      final url = val.startsWith('http://') || val.startsWith('https://')
+          ? val
+          : 'https://$val';
+      Navigator.pushNamed(
+        context,
+        '/player',
+        arguments: PlayerRouteArgs(
+          title: Uri.tryParse(url)?.host ?? url,
+          url: url,
+        ),
+      );
+      return;
+    }
+
+    // Plain words: search videos and show the results on this Home page,
+    // where every result can be played and downloaded.
+    _runYoutubeSearch(state, val);
+  }
+
+  void _clearSearch() {
+    _searchToken++;
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _submittedQuery = '';
+      _searching = false;
+      _ytError = null;
+      _ytResults = const [];
+    });
+  }
+
+  Future<void> _runYoutubeSearch(AppState state, String query) async {
+    final token = ++_searchToken;
+    setState(() {
+      _searching = true;
+      _ytError = null;
+      _submittedQuery = query;
+      _ytResults = const [];
+    });
+    try {
+      final results = await state.searchYoutubeVideos(query);
+      if (!mounted || token != _searchToken) return;
+      setState(() {
+        _ytResults = results;
+        _searching = false;
+        if (results.isEmpty) {
+          _ytError = state.tr(
+            'No videos found. Try different words.',
+            'কোনো ভিডিও পাওয়া যায়নি। অন্য শব্দ দিয়ে চেষ্টা করুন।',
+          );
+        }
+      });
+    } catch (_) {
+      if (!mounted || token != _searchToken) return;
+      setState(() {
+        _searching = false;
+        _ytError = state.tr(
+          'Search failed. Check your internet and try again.',
+          'সার্চ করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।',
         );
-      } else {
-        state.openInAppBrowser(val);
-      }
-      return;
+      });
     }
+  }
 
-    final looksLikeDomain = !val.contains(' ') && val.contains('.') && !val.endsWith('.');
-    if (looksLikeDomain) {
-      state.openInAppBrowser('https://$val');
-      return;
-    }
-
-    // Anything else is a web search through the engine picked in the Browser
-    // (Google by default), so the home search field searches the whole web.
-    state.openInAppBrowser(state.activeSearchEngine.queryUrl(val));
+  Widget _buildYtResultCard(BuildContext context, AppState state, YoutubeSearchResult r) {
+    return GestureDetector(
+      onTap: () => Navigator.pushNamed(
+        context,
+        '/player',
+        arguments: PlayerRouteArgs(
+          title: r.title,
+          url: r.url,
+          thumbnailAsset: thumbCinema,
+          durationSec: r.durationSec,
+        ),
+      ),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1F1F24),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Column(
+          children: [
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Image.network(
+                      r.thumbnailUrl,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      errorBuilder: (c, e, st) => Image.asset(
+                        thumbCinema,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                      ),
+                    ),
+                  ),
+                ),
+                const Positioned.fill(
+                  child: Center(
+                    child: CircleAvatar(
+                      backgroundColor: Color(0xD9EF4444),
+                      child: Icon(Icons.play_arrow_rounded, color: Colors.white),
+                    ),
+                  ),
+                ),
+                if (r.durationSec > 0)
+                  Positioned(
+                    bottom: 10,
+                    right: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.black87,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        formatDuration(r.durationSec),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: const Color(0xFFEF4444),
+                child: Text(
+                  r.author.isNotEmpty ? r.author[0].toUpperCase() : 'R',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+              ),
+              title: Text(
+                r.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              subtitle: Text(
+                r.viewsText.isEmpty ? r.author : '${r.author} • ${r.viewsText}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+              trailing: IconButton(
+                tooltip: state.tr('Download', 'ডাউনলোড'),
+                icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444)),
+                onPressed: () => showDownloadOptionsSheet(
+                  context,
+                  title: r.title,
+                  url: r.url,
+                  thumbnailAsset: thumbCinema,
+                  durationSec: r.durationSec,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -123,8 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() {
                 _showSearch = !_showSearch;
                 if (!_showSearch) {
-                  _searchController.clear();
-                  _searchQuery = '';
+                  _clearSearch();
                 }
               });
             },
@@ -170,7 +342,8 @@ class _HomeScreenState extends State<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 110),
         children: [
-          HeroVideo(onOpen: () => _openHero(context)),
+          if (!_searching && _ytResults.isEmpty)
+            HeroVideo(onOpen: () => _openHero(context)),
           if (_showSearch)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -180,15 +353,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 onChanged: (v) => setState(() => _searchQuery = v),
                 onSubmitted: (v) => _handleSearchOrUrlSubmit(context, state, v),
                 decoration: InputDecoration(
-                  hintText: state.tr('Search videos or paste URL...', 'ভিডিও খুঁজুন বা লিংক পেস্ট করুন...'),
+                  hintText: state.tr('Search any video... or paste a link', 'যেকোনো ভিডিও খুঁজুন... বা লিংক পেস্ট করুন'),
                   prefixIcon: const Icon(Icons.search, color: Color(0xFFEF4444)),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
+                          onPressed: _clearSearch,
                         )
                       : null,
                   filled: true,
@@ -200,6 +370,44 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+
+          if (_searching || _ytResults.isNotEmpty || _ytError != null) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      '${state.tr('Search results', 'সার্চের ফলাফল')}: $_submittedQuery',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  if (!_searching)
+                    Text(
+                      '${_ytResults.length} ${state.tr('videos', 'টি ভিডিও')}',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
+                ],
+              ),
+            ),
+            if (_searching)
+              const Padding(
+                padding: EdgeInsets.all(28),
+                child: Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
+              )
+            else if (_ytError != null && _ytResults.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: Text(_ytError!, style: const TextStyle(color: Colors.grey), textAlign: TextAlign.center),
+                ),
+              )
+            else
+              ..._ytResults.map((r) => _buildYtResultCard(context, state, r)),
+          ],
 
           // 12 Media Categories
           SizedBox(

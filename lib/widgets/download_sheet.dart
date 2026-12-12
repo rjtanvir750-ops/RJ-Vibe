@@ -96,11 +96,25 @@ class _DownloadSheetState extends State<_DownloadSheet> {
       if (!mounted) return;
       final videos = formats.where((f) => f.kind == YoutubeFormatKind.video).toList();
       YoutubeFormat? preferred;
-      for (final f in videos) {
-        if (f.label.startsWith('720')) {
-          preferred = f;
-          break;
+      // Honor the quality picked in Download settings (4K -> 2160, etc.);
+      // 60fps variants (e.g. 1080p60, 2160p60) match by prefix too.
+      final pref = _state.preferredQuality.trim();
+      final want = pref == '4K' ? '2160' : (pref.contains('p') ? pref : null);
+      if (want != null) {
+        for (final f in videos) {
+          if (f.label.startsWith(want)) {
+            preferred = f;
+            break;
+          }
         }
+      }
+      if (preferred == null) {
+        final v720 = videos.where((f) => f.label.startsWith('720')).toList();
+        if (v720.isNotEmpty) preferred = v720.first;
+      }
+      if (preferred == null) {
+        final v1080 = videos.where((f) => f.label.startsWith('1080')).toList();
+        if (v1080.isNotEmpty) preferred = v1080.first;
       }
       preferred ??= videos.isNotEmpty ? videos.first : formats.first;
       setState(() {

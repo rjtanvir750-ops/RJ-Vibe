@@ -58,6 +58,7 @@ class AppState extends ChangeNotifier {
   static const _kHoldSpeed = 'rjv_hold_speed';
   static const _kSaveHistory = 'rjv_save_playback_history';
   static const _kPlaybackPositions = 'rjv_playback_positions';
+  static const _kVaultSites = 'rjv_vault_sites';
 
   SharedPreferences? _prefs;
   final Dio _dio = Dio(
@@ -122,6 +123,41 @@ class AppState extends ChangeNotifier {
   List<BrowserEntry> browserHistory = [];
   List<BrowserEntry> bookmarks = [];
   List<SiteAccount> siteAccounts = List<SiteAccount>.from(defaultSiteAccounts);
+  // Private 18+ sites inside the Vault: up to 50 links the user adds
+  // themselves. Nothing is bundled into the app; these stay on-device
+  // behind the vault PIN.
+  List<BrowserEntry> vaultSites = [];
+
+  // In-app mini player (PiP-style floating window inside the app).
+  String? miniPlayerUrl;
+  String? miniPlayerTitle;
+  bool miniPlayerIsLocal = false;
+  int miniPlayerPositionMs = 0;
+
+  bool get hasMiniPlayer =>
+      miniPlayerUrl != null && miniPlayerUrl!.isNotEmpty;
+
+  void startMiniPlayer({
+    required String title,
+    required String url,
+    bool isLocalFile = false,
+    int positionMs = 0,
+  }) {
+    miniPlayerTitle = title;
+    miniPlayerUrl = url;
+    miniPlayerIsLocal = isLocalFile;
+    miniPlayerPositionMs = positionMs;
+    notifyListeners();
+  }
+
+  void clearMiniPlayer() {
+    if (!hasMiniPlayer) return;
+    miniPlayerUrl = null;
+    miniPlayerTitle = null;
+    miniPlayerIsLocal = false;
+    miniPlayerPositionMs = 0;
+    notifyListeners();
+  }
   final Map<String, int> playbackPositions = {};
 
   bool get isInitialized => _initialized;
@@ -207,6 +243,7 @@ class AppState extends ChangeNotifier {
     watchLater = _decodeList(_kWatchLater, WatchLaterItem.fromJson);
     browserHistory = _decodeList(_kHistory, BrowserEntry.fromJson);
     bookmarks = _decodeList(_kBookmarks, BrowserEntry.fromJson);
+    vaultSites = _decodeList(_kVaultSites, BrowserEntry.fromJson);
 
     final savedPositions = _prefs?.getString(_kPlaybackPositions);
     if (savedPositions != null && savedPositions.isNotEmpty) {
@@ -450,6 +487,29 @@ class AppState extends ChangeNotifier {
     return false;
   }
 
+  static const int maxVaultSites = 50;
+
+  void addVaultSite(String title, String url) {
+    final clean = url.trim();
+    if (clean.isEmpty || vaultSites.length >= maxVaultSites) return;
+    vaultSites.insert(
+      0,
+      BrowserEntry(
+        url: clean,
+        title: title.trim().isEmpty ? Uri.tryParse(clean)?.host ?? clean : title.trim(),
+        timestamp: DateTime.now().millisecondsSinceEpoch.toString(),
+      ),
+    );
+    _saveList(_kVaultSites, vaultSites, (e) => e.toJson());
+    notifyListeners();
+  }
+
+  void removeVaultSite(BrowserEntry entry) {
+    vaultSites.remove(entry);
+    _saveList(_kVaultSites, vaultSites, (e) => e.toJson());
+    notifyListeners();
+  }
+
   void setVaultPin(String pin) {
     vaultPin = pin;
     _prefs?.setString(_kVaultPin, pin);
@@ -603,6 +663,10 @@ class AppState extends ChangeNotifier {
 
   /// Lists the streams available for a YouTube link (used by the download sheet).
   Future<List<YoutubeFormat>> youtubeFormats(String url) => _youtube.fetchFormats(url);
+
+  /// Searches videos for the Home page (results stay on Home, downloadable).
+  Future<List<YoutubeSearchResult>> searchYoutubeVideos(String query) =>
+      _youtube.searchVideos(query);
 
   String _extensionFromUrl(String url) {    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
     final dot = path.lastIndexOf('.');

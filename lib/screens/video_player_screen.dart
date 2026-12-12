@@ -347,6 +347,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   () => setState(() => _audioOnly = !_audioOnly),
                   isPrimary: _audioOnly,
                 ),
+              if (!_isWebMode && state.pipMode)
+                _actionBtn(
+                  Icons.picture_in_picture_alt,
+                  state.tr('Mini player', 'মিনি প্লেয়ার'),
+                  () {
+                    state.startMiniPlayer(
+                      title: args.title,
+                      url: args.url,
+                      isLocalFile: args.isLocalFile,
+                      positionMs:
+                          _videoController?.value.position.inMilliseconds ?? 0,
+                    );
+                    Navigator.pop(context);
+                  },
+                ),
               if (!args.isLocalFile)
                 _actionBtn(
                   Icons.download,

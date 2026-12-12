@@ -178,6 +178,202 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
     );
   }
 
+  Widget _buildVaultSitesSection(BuildContext context, AppState state) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                state.tr('18+ Private Sites', '১৮+ প্রাইভেট সাইট'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+            Text(
+              '${state.vaultSites.length}/${AppState.maxVaultSites}',
+              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          state.tr(
+            'Up to 50 private sites, only visible after your PIN. Tap an empty slot to add your own link — it opens privately as a browser tab.',
+            'সর্বোচ্চ ৫০টি প্রাইভেট সাইট, পিনের পরেই দেখা যাবে। খালি স্লটে ট্যাপ করে নিজের লিংক যোগ করুন — প্রাইভেট ব্রাউজার ট্যাবে খুলবে।',
+          ),
+          style: const TextStyle(color: Colors.grey, fontSize: 12),
+        ),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: AppState.maxVaultSites,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: 2.0,
+          ),
+          itemBuilder: (ctx, i) {
+            if (i >= state.vaultSites.length) {
+              return Card(
+                color: const Color(0xFF1F1F24),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: Colors.white10),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => _showAddVaultSiteDialog(context, state),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.add_circle_outline, color: Color(0xFFEF4444), size: 20),
+                        const SizedBox(height: 2),
+                        Text(
+                          state.tr('Add site', 'সাইট যোগ করুন'),
+                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final entry = state.vaultSites[i];
+            final host = Uri.tryParse(entry.url)?.host ?? entry.url;
+            return Card(
+              color: const Color(0xFF1F1F24),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: Colors.white10),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  final url = entry.url;
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                  state.openInAppBrowser(url);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entry.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              host,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: state.tr('Remove site', 'সাইট সরান'),
+                        icon: const Icon(Icons.close, size: 18, color: Colors.white54),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        onPressed: () {
+                          state.removeVaultSite(entry);
+                          showAppSnackBar(
+                            context,
+                            state.tr('Site removed from Vault', 'ভল্ট থেকে সাইট সরানো হয়েছে'),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showAddVaultSiteDialog(BuildContext context, AppState state) async {
+    final nameCtrl = TextEditingController();
+    final urlCtrl = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1F1F24),
+        title: Text(state.tr('Add private site', 'প্রাইভেট সাইট যোগ করুন')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(
+                labelText: state.tr('Name (optional)', 'নাম (ঐচ্ছিক)'),
+                hintText: state.tr('My private site', 'আমার প্রাইভেট সাইট'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: urlCtrl,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: state.tr('Website link', 'ওয়েবসাইট লিংক'),
+                hintText: 'example.com',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, false),
+            child: Text(state.tr('Cancel', 'বাতিল')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dctx, true),
+            child: Text(state.tr('Add', 'যোগ করুন'), style: const TextStyle(color: Color(0xFFEF4444))),
+          ),
+        ],
+      ),
+    );
+
+    final rawName = nameCtrl.text;
+    final rawUrl = urlCtrl.text.trim();
+    nameCtrl.dispose();
+    urlCtrl.dispose();
+    if (saved != true || rawUrl.isEmpty || !mounted) return;
+
+    final String normalized;
+    if (rawUrl.contains(' ')) {
+      normalized = state.activeSearchEngine.queryUrl(rawUrl);
+    } else if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+      normalized = rawUrl;
+    } else {
+      normalized = 'https://$rawUrl';
+    }
+
+    state.addVaultSite(rawName, normalized);
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      '${state.tr('Site added to Vault', 'ভল্টে সাইট যোগ হয়েছে')} (${state.vaultSites.length}/${AppState.maxVaultSites})',
+    );
+  }
+
   Widget _buildUnlockedVault(BuildContext context, AppState state) {
     final privateItems = state.downloads.where((d) => d.isPrivate).toList();
 
@@ -203,78 +399,78 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
           ),
         ],
       ),
-      body: privateItems.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.lock_open, size: 52, color: Colors.greenAccent),
-                    const SizedBox(height: 12),
-                    Text(
-                      state.tr('Vault is empty', 'ভল্ট খালি আছে'),
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _buildVaultSitesSection(context, state),
+          const SizedBox(height: 24),
+          Text(
+            state.tr('Private downloads', 'প্রাইভেট ডাউনলোড'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          if (privateItems.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                children: [
+                  const Icon(Icons.lock_open, size: 40, color: Colors.greenAccent),
+                  const SizedBox(height: 10),
+                  Text(
+                    state.tr(
+                      'No private downloads yet. Move any downloaded video to the Private Vault from the Downloads tab.',
+                      'এখনো কোনো প্রাইভেট ডাউনলোড নেই। Downloads ট্যাব থেকে Move to Private Vault করে এখানে রাখতে পারবেন।',
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      state.tr(
-                        'Move any downloaded video to the Private Vault from the Downloads tab.',
-                        'Downloads ট্যাব থেকে যেকোনো ভিডিও Move to Private Vault করে এখানে রাখতে পারবেন।',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    ),
-                  ],
-                ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                ],
               ),
             )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: privateItems.length,
-              itemBuilder: (ctx, i) {
-                final item = privateItems[i];
-                final isDone = item.status == DownloadStatus.completed;
-                return Card(
-                  color: const Color(0xFF1F1F24),
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(item.thumbnailAsset, width: 60, height: 44, fit: BoxFit.cover),
-                    ),
-                    title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${item.quality} • ${formatBytes(item.totalBytes)}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: state.tr('Unhide', 'ভল্ট থেকে বের করুন'),
-                          icon: const Icon(Icons.visibility, color: Colors.white70),
-                          onPressed: () => state.togglePrivateVault(item.id),
-                        ),
-                        IconButton(
-                          tooltip: state.tr('Delete', 'ডিলিট'),
-                          icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444)),
-                          onPressed: () => state.deleteDownload(item.id),
-                        ),
-                      ],
-                    ),
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      '/player',
-                      arguments: PlayerRouteArgs(
-                        title: item.title,
-                        url: isDone ? item.filePath : item.url,
-                        thumbnailAsset: item.thumbnailAsset,
-                        durationSec: item.durationSec,
-                        isLocalFile: isDone,
+          else
+            ...privateItems.map((item) {
+              final isDone = item.status == DownloadStatus.completed;
+              return Card(
+                color: const Color(0xFF1F1F24),
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(item.thumbnailAsset, width: 60, height: 44, fit: BoxFit.cover),
+                  ),
+                  title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text('${item.quality} • ${formatBytes(item.totalBytes)}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: state.tr('Unhide', 'ভল্ট থেকে বের করুন'),
+                        icon: const Icon(Icons.visibility, color: Colors.white70),
+                        onPressed: () => state.togglePrivateVault(item.id),
                       ),
+                      IconButton(
+                        tooltip: state.tr('Delete', 'ডিলিট'),
+                        icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444)),
+                        onPressed: () => state.deleteDownload(item.id),
+                      ),
+                    ],
+                  ),
+                  onTap: () => Navigator.pushNamed(
+                    context,
+                    '/player',
+                    arguments: PlayerRouteArgs(
+                      title: item.title,
+                      url: isDone ? item.filePath : item.url,
+                      thumbnailAsset: item.thumbnailAsset,
+                      durationSec: item.durationSec,
+                      isLocalFile: isDone,
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 }

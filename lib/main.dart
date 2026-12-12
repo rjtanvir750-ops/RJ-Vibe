@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/mini_player.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'screens/browser_screen.dart';
@@ -98,6 +99,18 @@ class MainNavigationShell extends StatelessWidget {
             index: selectedIndex,
             children: _screens,
           ),
+          if (state.hasMiniPlayer)
+            Positioned(
+              bottom: 96,
+              right: 12,
+              child: MiniPlayer(
+                key: ValueKey(state.miniPlayerUrl),
+                title: state.miniPlayerTitle ?? '',
+                url: state.miniPlayerUrl!,
+                isLocalFile: state.miniPlayerIsLocal,
+                positionMs: state.miniPlayerPositionMs,
+              ),
+            ),
           Positioned(
             bottom: 16,
             left: 16,
