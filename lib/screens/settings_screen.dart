@@ -1,13 +1,16 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/seed_data.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 
-const String appVersion = '1.4.0';
+const String appVersion = '1.4.1';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -486,6 +489,7 @@ class SettingsScreen extends StatelessWidget {
       builder: (_) => const Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
     );
     String latest = '';
+    String? apkUrl;
     String? error;
     try {
       final res = await Dio().get(
@@ -497,6 +501,15 @@ class SettingsScreen extends StatelessWidget {
       );
       final data = res.data as Map<String, dynamic>;
       latest = (data['tag_name'] ?? data['name'] ?? '').toString();
+      final assets = data['assets'];
+      if (assets is List) {
+        for (final a in assets) {
+          if (a is Map && (a['name']?.toString().endsWith('.apk') ?? false)) {
+            apkUrl = a['browser_download_url']?.toString();
+            break;
+          }
+        }
+      }
     } catch (e) {
       error = e.toString();
     }
@@ -527,6 +540,17 @@ class SettingsScreen extends StatelessWidget {
           style: const TextStyle(fontSize: 13),
         ),
         actions: [
+          if (isNewer && apkUrl != null)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _downloadAndInstallUpdate(context, state, apkUrl!);
+              },
+              child: Text(
+                state.tr('Download & install', 'ডাউনলোড ও ইন্সটল করুন'),
+                style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold),
+              ),
+            ),
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
@@ -541,6 +565,108 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _downloadAndInstallUpdate(
+    BuildContext context,
+    AppState state,
+    String apkUrl,
+  ) async {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/rjvibe-update.apk');
+    final cancelToken = CancelToken();
+    var progress = -1.0;
+    StateSetter? dialogSetState;
+
+    if (!context.mounted) return;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dctx) => StatefulBuilder(
+        builder: (dctx, setDialogState) {
+          dialogSetState = setDialogState;
+          return AlertDialog(
+          backgroundColor: const Color(0xFF1F1F24),
+          title: Text(state.tr('Downloading update', 'আপডেট ডাউনলোড হচ্ছে')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LinearProgressIndicator(
+                value: progress < 0 ? null : progress,
+                color: const Color(0xFFEF4444),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                progress < 0
+                    ? state.tr('Downloading…', 'ডাউনলোড হচ্ছে…')
+                    : '${(progress * 100).round()}%',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                cancelToken.cancel('Cancelled');
+                Navigator.pop(dctx);
+              },
+              child: Text(state.tr('Cancel', 'বাতিল')),
+            ),
+          ],
+          );
+        },
+      ),
+    );
+
+    bool downloaded = false;
+    try {
+      await Dio().download(
+        apkUrl,
+        file.path,
+        cancelToken: cancelToken,
+        onReceiveProgress: (received, total) {
+          if (total > 0) {
+            dialogSetState?.call(() {
+              progress = received / total;
+            });
+          }
+        },
+      );
+      downloaded = await file.exists() && await file.length() > 0;
+    } catch (_) {
+      downloaded = false;
+    }
+    if (!context.mounted) return;
+    Navigator.pop(context);
+
+    if (!downloaded) {
+      showAppSnackBar(
+        context,
+        state.tr('Update download failed. Try again from the releases page.', 'আপডেট ডাউনলোড ব্যর্থ। রিলিজ পেজ থেকে আবার চেষ্টা করুন।'),
+        isError: true,
+      );
+      return;
+    }
+
+    var ok = false;
+    try {
+      ok = await const MethodChannel('rjvibe/update')
+              .invokeMethod<bool>('installApk', {'path': file.path}) ??
+          false;
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok && context.mounted) {
+      showAppSnackBar(
+        context,
+        state.tr('Could not open the installer. Opening the releases page…', 'ইন্সটলার খোলা যায়নি। রিলিজ পেজ খোলা হচ্ছে…'),
+        isError: true,
+      );
+      final uri = Uri.parse('https://github.com/tanvirhossianr-creator/RJ-Vibe/releases');
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    }
   }
 
   Future<void> _sendFeedback(AppState state) async {

@@ -117,7 +117,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // No Google/web search on Home: a pasted YouTube or direct-media link
     // plays right here in the app player.
-    if (extractYouTubeId(val) != null || isDirectMediaUrl(val)) {
+    if (extractYouTubeId(val) != null ||
+        isDirectMediaUrl(val) ||
+        val.toLowerCase().split('?').first.endsWith('.mpd')) {
       Navigator.pushNamed(
         context,
         '/player',

@@ -200,13 +200,9 @@ class YoutubeService {
     return 'Video';
   }
 
-  /// Saves the caption track of [urlOrId] as a .vtt file next to the video.
-  /// Returns the saved path, or null when no captions are available.
-  Future<String?> downloadCaptions({
-    required String urlOrId,
-    required String videoPath,
-    String? languageCode,
-  }) async {
+  /// Fetches the caption track of [urlOrId] as WebVTT text (for in-player
+  /// subtitle overlay), or null when no captions are available.
+  Future<String?> fetchCaptionsText(String urlOrId, {String? languageCode}) async {
     try {
       final manifest = await _client.videos.closedCaptions.getManifest(urlOrId);
       var tracks = <ClosedCaptionTrackInfo>[];
@@ -226,11 +222,26 @@ class YoutubeService {
         buffer.writeln(caption.text.replaceAll('\n', ' ').trim());
         buffer.writeln();
       }
+      return buffer.toString();
+    } catch (_) {
+      return null;
+    }
+  }
 
+  /// Saves the caption track of [urlOrId] as a .vtt file next to the video.
+  /// Returns the saved path, or null when no captions are available.
+  Future<String?> downloadCaptions({
+    required String urlOrId,
+    required String videoPath,
+    String? languageCode,
+  }) async {
+    final vtt = await fetchCaptionsText(urlOrId, languageCode: languageCode);
+    if (vtt == null) return null;
+    try {
       final dot = videoPath.lastIndexOf('.');
       final base = dot > 0 ? videoPath.substring(0, dot) : videoPath;
       final target = File('$base.vtt');
-      await target.writeAsString(buffer.toString());
+      await target.writeAsString(vtt);
       return target.path;
     } catch (_) {
       return null;

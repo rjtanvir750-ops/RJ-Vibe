@@ -74,7 +74,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     if (_didInit) return;
     _didInit = true;
     _isYoutube = extractYouTubeId(widget.url) != null;
-    _isDirect = isDirectMediaUrl(widget.url) || isImageUrl(widget.url);
+    _isDirect = isDirectMediaUrl(widget.url) ||
+        isImageUrl(widget.url) ||
+        widget.url.toLowerCase().split('?').first.endsWith('.mpd');
     _directExt = _extensionOf(widget.url);
     final state = AppStateScope.of(context);
     if (widget.durationSec > 0) _trimEnd = widget.durationSec.toDouble();

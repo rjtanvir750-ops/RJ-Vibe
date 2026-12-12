@@ -24,7 +24,7 @@ class PageMediaExtractor {
   final Dio _dio;
 
   static final RegExp _videoExt = RegExp(
-    r'''(https?://[^\s"'<>\\]+?\.(?:mp4|m4v|webm|mov|m3u8|mp3|m4a)(?:\?[^\s"'<>\\]*)?)''',
+    r'''(https?://[^\s"'<>\\]+?\.(?:mp4|m4v|webm|mov|m3u8|mpd|mp3|m4a)(?:\?[^\s"'<>\\]*)?)''',
     caseSensitive: false,
   );
 
@@ -84,6 +84,12 @@ class PageMediaExtractor {
       } else if (host.contains('dailymotion.com') || host.contains('dai.ly')) {
         final dm = await _extractDailymotion(uri, cookieHeader);
         if (dm != null) return dm;
+      } else if (host.contains('reddit.com')) {
+        final rd = await _extractReddit(uri, cookieHeader);
+        if (rd != null) return rd;
+      } else if (host.contains('soundcloud.com')) {
+        final sc = await _extractSoundCloud(uri, cookieHeader);
+        if (sc != null) return sc;
       }
     } catch (_) {}
 
@@ -287,6 +293,130 @@ class PageMediaExtractor {
       isHls: picked.contains('.m3u8'),
       title: data['title']?.toString(),
     );
+  }
+
+  Future<ExtractedMedia?> _extractReddit(Uri uri, String? cookieHeader) async {
+    final jsonUrl = '${uri.scheme}://${uri.host}${uri.path}.json?raw_json=1';
+    final res = await _dio.get<dynamic>(
+      jsonUrl,
+      options: Options(
+        responseType: ResponseType.json,
+        headers: _headersWithCookie(cookieHeader),
+        validateStatus: (code) => code != null && code < 500,
+      ),
+    );
+    final data = res.data;
+    if (data is! List || data.isEmpty) return null;
+    final first = data.first;
+    if (first is! Map) return null;
+    final listing = first['data'];
+    if (listing is! Map) return null;
+    final children = listing['children'];
+    if (children is! List || children.isEmpty || children.first is! Map) {
+      return null;
+    }
+    final postData = (children.first as Map)['data'];
+    if (postData is! Map) return null;
+    final title = postData['title']?.toString();
+
+    ExtractedMedia? fromVideoMap(Map? rv) {
+      if (rv == null) return null;
+      final fb = rv['fallback_url']?.toString();
+      if (fb != null && fb.isNotEmpty) {
+        return ExtractedMedia(
+          url: fb,
+          isHls: fb.contains('.m3u8'),
+          title: title,
+        );
+      }
+      final dash = rv['dash_url']?.toString();
+      if (dash != null && dash.isNotEmpty) {
+        return ExtractedMedia(url: dash, isHls: false, title: title);
+      }
+      return null;
+    }
+
+    final preview = postData['preview'];
+    if (preview is Map) {
+      final rp = preview['reddit_video_preview'];
+      if (rp is Map) {
+        final found = fromVideoMap(rp.cast<String, dynamic>());
+        if (found != null) return found;
+      }
+    }
+    final media = postData['media'];
+    if (media is Map) {
+      final rv = media['reddit_video'];
+      if (rv is Map) {
+        final found = fromVideoMap(rv.cast<String, dynamic>());
+        if (found != null) return found;
+      }
+    }
+    final secure = postData['secure_media'];
+    if (secure is Map) {
+      final rv = secure['reddit_video'];
+      if (rv is Map) {
+        final found = fromVideoMap(rv.cast<String, dynamic>());
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  Future<ExtractedMedia?> _extractSoundCloud(
+    Uri uri,
+    String? cookieHeader,
+  ) async {
+    final res = await _dio.get<String>(
+      uri.toString(),
+      options: Options(
+        responseType: ResponseType.plain,
+        headers: {
+          ..._headersWithCookie(cookieHeader),
+          'Accept': 'text/html,application/xhtml+xml',
+        },
+        validateStatus: (code) => code != null && code < 500,
+      ),
+    );
+    final html = res.data ?? '';
+    if (html.isEmpty) return null;
+    final cid = RegExp(r'"client_id"\s*:\s*"([^"]+)"').firstMatch(html)?.group(1) ??
+        RegExp(r'clientId\s*:\s*"([^"]+)"').firstMatch(html)?.group(1);
+    final tid = RegExp(r'soundcloud:tracks:(\d+)').firstMatch(html)?.group(1) ??
+        RegExp(r'"track_id"\s*:\s*(\d+)').firstMatch(html)?.group(1);
+    if (cid == null || tid == null) return null;
+
+    final api = await _dio.get<dynamic>(
+      'https://api-v2.soundcloud.com/tracks/$tid?client_id=$cid',
+      options: Options(
+        responseType: ResponseType.json,
+        headers: _headersWithCookie(cookieHeader),
+        validateStatus: (code) => code != null && code < 500,
+      ),
+    );
+    final data = api.data;
+    if (data is! Map) return null;
+    final media = data['media'];
+    if (media is! Map) return null;
+    final transcodes = media['transcodes'];
+    if (transcodes is! List) return null;
+    for (final t in transcodes) {
+      if (t is! Map) continue;
+      final format = t['format'];
+      final url = t['url']?.toString();
+      if (url == null || url.isEmpty) continue;
+      if (format is Map && format['protocol'] == 'progressive') {
+        final withKey = url.contains('client_id=')
+            ? url
+            : '$url${url.contains('?') ? '&' : '?'}client_id=$cid';
+        return ExtractedMedia(
+          url: withKey,
+          isHls: false,
+          title: data['title']?.toString(),
+        );
+      }
+    }
+    return null;
   }
 
   String _extOf(String url) {

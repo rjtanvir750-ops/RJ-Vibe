@@ -10,6 +10,13 @@ import '../state/app_state.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
 
+class _BrowserTab {
+  String url;
+  String title;
+  bool incognito;
+  _BrowserTab({this.url = '', this.title = 'RJ Vibe Browser', this.incognito = false});
+}
+
 class BrowserScreen extends StatefulWidget {
   const BrowserScreen({super.key});
 
@@ -31,6 +38,34 @@ class _BrowserScreenState extends State<BrowserScreen> {
   List<String> _mediaImages = [];
   List<String> _mediaCandidates = [];
   AppState? _attachedState;
+  final List<_BrowserTab> _tabs = [_BrowserTab()];
+  int _activeTab = 0;
+
+  _BrowserTab get _tab => _tabs[_activeTab];
+
+  void _saveTabState() {
+    _tab.url = _currentUrl;
+    _tab.title = _currentTitle;
+    _tab.incognito = _incognito;
+  }
+
+  void _applyTab() {
+    final t = _tab;
+    setState(() {
+      _incognito = t.incognito;
+      _currentUrl = t.url;
+      _currentTitle = t.title.isEmpty ? 'RJ Vibe Browser' : t.title;
+      _addressController.text = t.url;
+      _detectedMediaUrl =
+          (t.url.isNotEmpty && isDirectMediaUrl(t.url)) ? t.url : null;
+      _mediaCandidates = [];
+      _mediaImages = const [];
+      _isWebViewOpen = t.url.isNotEmpty;
+    });
+    if (t.url.isNotEmpty) {
+      _ensureWebController().loadRequest(Uri.parse(t.url));
+    }
+  }
 
   WebViewController _ensureWebController() {
     if (_webController != null) return _webController!;
@@ -60,6 +95,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
               _currentTitle = title;
               _addressController.text = url;
             });
+            _tab.url = url;
+            _tab.title = title;
             _scanForVideoSources();
           },
           onNavigationRequest: (request) {
@@ -192,6 +229,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
 
     final wc = _ensureWebController();
+    _tab.url = targetUrl;
     setState(() {
       _isWebViewOpen = true;
       _currentUrl = targetUrl;
@@ -216,16 +254,157 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
   }
 
-  void _newTab() {
+  void _newTab({bool incognito = false}) {
+    _saveTabState();
     setState(() {
-      _isWebViewOpen = false;
-      _currentUrl = '';
-      _currentTitle = 'RJ Vibe Browser';
-      _detectedMediaUrl = null;
-      _mediaImages = const [];
-      _mediaCandidates = [];
-      _addressController.clear();
+      _tabs.add(_BrowserTab(incognito: incognito));
+      _activeTab = _tabs.length - 1;
     });
+    _applyTab();
+  }
+
+  void _switchTab(int index) {
+    if (index < 0 || index >= _tabs.length || index == _activeTab) return;
+    _saveTabState();
+    setState(() => _activeTab = index);
+    _applyTab();
+  }
+
+  void _closeTab(int index) {
+    if (index < 0 || index >= _tabs.length) return;
+    final wasActive = index == _activeTab;
+    if (_tabs.length <= 1) {
+      final keepIncognito = _tabs[index].incognito;
+      setState(() {
+        _tabs[index] = _BrowserTab(incognito: keepIncognito);
+      });
+      if (wasActive) _applyTab();
+      return;
+    }
+    setState(() {
+      _tabs.removeAt(index);
+      if (_activeTab > index) {
+        _activeTab--;
+      } else if (wasActive) {
+        _activeTab = index.clamp(0, _tabs.length - 1);
+      }
+    });
+    if (wasActive) _applyTab();
+  }
+
+  Future<void> _showTabsSheet(BuildContext context, AppState state) async {
+    _saveTabState();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1F1F24),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+              child: Row(
+                children: [
+                  Text(
+                    '${state.tr('Tabs', 'ট্যাব')} (${_tabs.length})',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _newTab();
+                    },
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(state.tr('New tab', 'নতুন ট্যাব')),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _newTab(incognito: true);
+                    },
+                    icon: const Icon(Icons.visibility_off_outlined, size: 18),
+                    label: Text(state.tr('Incognito', 'ইনকগনিটো')),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFC084FC)),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 330,
+              child: GridView.builder(
+                padding: const EdgeInsets.all(12),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.35,
+                ),
+                itemCount: _tabs.length,
+                itemBuilder: (c, i) {
+                  final tab = _tabs[i];
+                  final isActive = i == _activeTab;
+                  final host = Uri.tryParse(tab.url)?.host ?? tab.url;
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _switchTab(i);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: isActive ? const Color(0xFF3A151C) : const Color(0xFF15151C),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isActive ? const Color(0xFFEF4444) : Colors.white10,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              if (tab.incognito)
+                                const Icon(Icons.visibility_off, color: Color(0xFFC084FC), size: 14),
+                              if (tab.incognito) const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  tab.title.isEmpty ? host : tab.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () => _closeTab(i),
+                                child: const Icon(Icons.close, color: Colors.grey, size: 16),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            host.isEmpty ? state.tr('New tab', 'নতুন ট্যাব') : host,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.grey, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _clearCache() async {
@@ -354,6 +533,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
               padding: EdgeInsets.only(right: 4),
               child: Icon(Icons.visibility_off, color: Color(0xFFC084FC), size: 18),
             ),
+          IconButton(
+            tooltip: state.tr('Tabs', 'ট্যাব'),
+            icon: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white54),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '${_tabs.length}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+            ),
+            onPressed: () => _showTabsSheet(context, state),
+          ),
           if (_isWebViewOpen)
             IconButton(
               icon: Icon(
@@ -915,6 +1109,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
         shrinkWrap: true,
         children: [
           ListTile(
+            leading: const Icon(Icons.tab_outlined, color: Colors.white70),
+            title: Text('${state.tr('Tabs', 'ট্যাব')} (${_tabs.length})'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _showTabsSheet(context, state);
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.add, color: Colors.white70),
             title: Text(state.tr('New tab', 'নতুন ট্যাব')),
             onTap: () {
@@ -933,6 +1135,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             ),
             onChanged: (v) {
               setState(() => _incognito = v);
+              _tab.incognito = v;
               if (!v) _clearCache();
               Navigator.pop(ctx);
             },

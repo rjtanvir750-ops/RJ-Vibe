@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:system_alert_window/system_alert_window.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -16,6 +20,13 @@ import '../widgets/download_sheet.dart';
 
 const String _desktopUA =
     'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+
+class _Cue {
+  final int startMs;
+  final int endMs;
+  final String text;
+  const _Cue(this.startMs, this.endMs, this.text);
+}
 
 class VideoPlayerScreen extends StatefulWidget {
   const VideoPlayerScreen({super.key});
@@ -38,6 +49,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   String? _errorText;
   String? _webError;
   double _speed = 1.0;
+  String? _playUrl;
+  bool _isYouTubeNative = false;
+  bool _showCaptions = false;
+  List<_Cue> _cues = const [];
+  String _cueText = '';
   int _lastSavedMs = 0;
 
   @override
@@ -80,6 +96,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       // Professional playback: native player with the real HLS stream —
       // no YouTube chrome, no "Open App" button, no embed errors (152).
       resolvedUrl = await state.youtubeHlsUrl(args.url);
+      if (resolvedUrl != null) {
+        _isYouTubeNative = true;
+        if (state.autoCaptions) {
+          _showCaptions = true;
+          unawaited(_loadCaptions(state));
+        }
+      }
       if (resolvedUrl == null) {
         _isWebMode = true;
         _webController = _buildWebController(_youTubeEmbedUrl(ytId, state));
@@ -102,6 +125,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         if (!await file.exists()) {
           throw Exception('File not found on device');
         }
+        _playUrl = args.url;
         _videoController = VideoPlayerController.file(
           file,
           videoPlayerOptions: VideoPlayerOptions(
@@ -110,6 +134,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           ),
         );
       } else {
+        _playUrl = resolvedUrl ?? args.url;
         _videoController = VideoPlayerController.networkUrl(
           Uri.parse(resolvedUrl ?? args.url),
           httpHeaders: {
@@ -201,6 +226,96 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     return controller;
   }
 
+  Future<void> _loadCaptions(AppState state) async {
+    final args = _args;
+    if (args == null || _cues.isNotEmpty) return;
+    final lang = state.captionLang.isEmpty ? null : state.captionLang;
+    final vtt = await state.youtubeCaptions(args.url, lang);
+    if (vtt == null || !mounted) return;
+    setState(() => _cues = _parseVtt(vtt));
+  }
+
+  List<_Cue> _parseVtt(String vtt) {
+    int parseMs(String t) {
+      final m = RegExp(r'(\d+):(\d+):(\d+)[.,](\d+)').firstMatch(t.trim());
+      if (m == null) return -1;
+      return int.parse(m.group(1)!) * 3600000 +
+          int.parse(m.group(2)!) * 60000 +
+          int.parse(m.group(3)!) * 1000 +
+          int.parse(m.group(4)!);
+    }
+
+    final cues = <_Cue>[];
+    for (final block in vtt.split(RegExp(r'\n\s*\n'))) {
+      final lines = block
+          .split('\n')
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
+      final timeIdx = lines.indexWhere((l) => l.contains('-->'));
+      if (timeIdx < 0 || timeIdx + 1 >= lines.length) continue;
+      final parts = lines[timeIdx].split('-->');
+      if (parts.length != 2) continue;
+      final startMs = parseMs(parts[0]);
+      final endMs = parseMs(parts[1].split(' ').first);
+      if (startMs < 0 || endMs < 0) continue;
+      final text = lines
+          .sublist(timeIdx + 1)
+          .join('\n')
+          .replaceAll(RegExp(r'<[^>]+>'), '')
+          .trim();
+      if (text.isNotEmpty) cues.add(_Cue(startMs, endMs, text));
+    }
+    return cues;
+  }
+
+  Future<void> _openOverlay(AppState state) async {
+    final args = _args;
+    if (args == null) return;
+    final url = _playUrl ?? args.url;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'rjvibe_overlay',
+        jsonEncode({
+          'url': url,
+          'title': args.title,
+          'isLocal': args.isLocalFile,
+          'pos': _videoController?.value.position.inMilliseconds ?? _lastSavedMs,
+        }),
+      );
+    } catch (_) {}
+    bool granted = false;
+    try {
+      granted = await SystemAlertWindow.requestPermissions(
+            prefMode: SystemWindowPrefMode.OVERLAY,
+          ) ??
+          false;
+    } catch (_) {}
+    if (!mounted) return;
+    if (!granted) {
+      showAppSnackBar(
+        context,
+        state.tr(
+          'Overlay permission is needed to float the player over other apps.',
+          'অন্য অ্যাপের উপরে প্লেয়ার ভাসাতে overlay অনুমতি দরকার।',
+        ),
+        isError: true,
+      );
+      return;
+    }
+    try {
+      await SystemAlertWindow.showSystemWindow(
+        height: 220,
+        width: 340,
+        gravity: SystemWindowGravity.BOTTOM,
+        prefMode: SystemWindowPrefMode.OVERLAY,
+        notificationTitle: 'RJ Vibe',
+        notificationBody: args.title,
+      );
+    } catch (_) {}
+  }
+
   void _onVideoTick() {
     final vc = _videoController;
     if (vc == null || !vc.value.isInitialized) return;
@@ -208,6 +323,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     if ((ms - _lastSavedMs).abs() > 5000) {
       _lastSavedMs = ms;
       _state?.savePlaybackPosition(_args!.url, ms);
+    }
+    if (_showCaptions && _cues.isNotEmpty) {
+      String? found;
+      for (final cue in _cues) {
+        if (ms >= cue.startMs && ms <= cue.endMs) {
+          found = cue.text;
+          break;
+        }
+      }
+      _cueText = found ?? '';
+    } else if (_cueText.isNotEmpty) {
+      _cueText = '';
     }
     if (mounted) setState(() {});
   }
@@ -388,6 +515,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   Icons.picture_in_picture_alt,
                   state.tr('PiP', 'পিআইপি'),
                   () => _enterSystemPipOrMini(state),
+                ),
+              if (!_isWebMode && !_audioOnly)
+                _actionBtn(
+                  Icons.layers_rounded,
+                  state.tr('Overlay', 'ওভারলে'),
+                  () => _openOverlay(state),
                 ),
               if (!args.isLocalFile)
                 _actionBtn(
@@ -588,6 +721,28 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   ),
                 ),
               ),
+            if (_showCaptions && _cueText.isNotEmpty)
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 14,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _cueText,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
             if (!vc.value.isPlaying && !_holdingForSpeed)
               const CircleAvatar(
                 radius: 28,
@@ -656,6 +811,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 icon: const Icon(Icons.forward_10, color: Colors.white),
                 onPressed: () => _seekRelative(state.skipIntervalSec),
               ),
+              if (_isYouTubeNative)
+                IconButton(
+                  tooltip: state.tr('Subtitles', 'সাবটাইটেল'),
+                  icon: Icon(
+                    _showCaptions ? Icons.closed_caption : Icons.closed_caption_outlined,
+                    color: _showCaptions ? const Color(0xFFEF4444) : Colors.white,
+                  ),
+                  onPressed: () {
+                    setState(() => _showCaptions = !_showCaptions);
+                    if (_showCaptions) _loadCaptions(state);
+                  },
+                ),
               const Spacer(),
               Text(formatDuration(dur.inSeconds), style: const TextStyle(fontSize: 12, color: Colors.white70)),
             ],

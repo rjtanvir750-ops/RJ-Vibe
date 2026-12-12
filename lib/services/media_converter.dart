@@ -46,6 +46,34 @@ class MediaConverter {
     }
   }
 
+  /// Downloads a DASH (.mpd) stream and muxes the best audio+video into
+  /// a single MP4 with FFmpeg's DASH demuxer (stream copy).
+  Future<bool> downloadDashToMp4(
+    String mpdUrl,
+    String outPath, {
+    String? userAgent,
+    String? cookieHeader,
+  }) async {
+    try {
+      final out = File(outPath);
+      await out.parent.create(recursive: true);
+      final args = <String>['-y'];
+      if (userAgent != null && userAgent.isNotEmpty) {
+        args.addAll(['-user_agent', '$userAgent\r\n']);
+      }
+      if (cookieHeader != null && cookieHeader.isNotEmpty) {
+        args.addAll(['-headers', 'Cookie: $cookieHeader\r\n']);
+      }
+      args.addAll(['-i', mpdUrl, '-c', 'copy', '-movflags', '+faststart', outPath]);
+      final session = await FFmpegKit.executeWithArguments(args);
+      final state = await session.getState();
+      if (state.name != 'completed') return false;
+      return await out.exists() && await out.length() > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Trims [inputPath] from [startSec] to [endSec] by stream copy and
   /// replaces the original file with the trimmed result (same path).
   /// Returns the path on success, null on failure (original untouched

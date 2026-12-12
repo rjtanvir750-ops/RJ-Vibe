@@ -1,5 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+
+import 'models/app_models.dart';
+import 'widgets/download_sheet.dart';
 import 'widgets/mini_player.dart';
+import 'widgets/overlay_player.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'screens/browser_screen.dart';
@@ -19,6 +26,19 @@ void main() {
   runApp(const RJVibeApp());
 }
 
+/// Entry point for the floating overlay player window
+/// (system_alert_window spawns a second Flutter engine for it).
+@pragma('vm:entry-point')
+void overlayMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(
+    const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: OverlayPlayerScreen(),
+    ),
+  );
+}
+
 class RJVibeApp extends StatefulWidget {
   const RJVibeApp({super.key});
 
@@ -28,9 +48,67 @@ class RJVibeApp extends StatefulWidget {
 
 class _RJVibeAppState extends State<RJVibeApp> {
   final AppState _appState = AppState();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  StreamSubscription<List<SharedMediaFile>>? _shareSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _initShareHandling();
+  }
+
+  void _initShareHandling() {
+    try {
+      ReceiveSharingIntent.instance
+          .getInitialMedia()
+          .then((media) {
+            if (media.isNotEmpty) _handleSharedMedia(media);
+          })
+          .catchError((Object _) {});
+      _shareSub = ReceiveSharingIntent.instance.getMediaStream().listen(
+        (media) {
+          if (media.isNotEmpty) _handleSharedMedia(media);
+        },
+        onError: (Object _) {},
+      );
+    } catch (_) {}
+  }
+
+  void _handleSharedMedia(List<SharedMediaFile> media) {
+    final ctx = _navigatorKey.currentContext;
+    if (ctx == null) return;
+    final state = AppStateScope.of(ctx);
+    for (final m in media) {
+      if (m.type == SharedMediaType.text) {
+        final match = RegExp(r'https?://[^\s]+').firstMatch(m.path);
+        if (match != null) {
+          showDownloadOptionsSheet(
+            ctx,
+            title: state.tr('Shared link', 'শেয়ার করা লিংক'),
+            url: match.group(0)!,
+          );
+          return;
+        }
+      }
+      if ((m.type == SharedMediaType.video ||
+              m.type == SharedMediaType.image) &&
+          m.path.isNotEmpty) {
+        Navigator.of(ctx).pushNamed(
+          '/player',
+          arguments: PlayerRouteArgs(
+            title: state.tr('Shared media', 'শেয়ার করা মিডিয়া'),
+            url: m.path,
+            isLocalFile: true,
+          ),
+        );
+        return;
+      }
+    }
+  }
 
   @override
   void dispose() {
+    _shareSub?.cancel();
     _appState.dispose();
     super.dispose();
   }
@@ -40,6 +118,7 @@ class _RJVibeAppState extends State<RJVibeApp> {
     return AppStateScope(
       appState: _appState,
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         title: 'RJ Vibe',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(

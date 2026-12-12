@@ -3,8 +3,12 @@ package com.rjvibe.app
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
@@ -15,9 +19,12 @@ import android.provider.Settings
 import android.util.Rational
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONArray
+import java.io.File
 
 /** Foreground service that keeps download work alive while the app is in
  *  the background, with an ongoing progress notification. The Dart side
@@ -60,6 +67,72 @@ class DownloadService : Service() {
     }
 }
 
+/** Fired by AlarmManager at a scheduled download's due time: brings the
+ *  app to the front so its queue pump can start the download. */
+class ScheduledReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        try {
+            val launch = Intent(context, MainActivity::class.java)
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            context.startActivity(launch)
+        } catch (e: Exception) {
+        }
+    }
+}
+
+/** After reboot, re-arms alarms for still-queued scheduled downloads by
+ *  reading the persisted task list from Flutter SharedPreferences. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        try {
+            val prefsFile = File(
+                context.filesDir.parent,
+                "shared_prefs/FlutterSharedPreferences.xml"
+            )
+            if (!prefsFile.exists()) return
+            val text = prefsFile.readText()
+            val marker = "flutter.rjv_downloads\">"
+            val idx = text.indexOf(marker)
+            if (idx < 0) return
+            val contentStart = idx + marker.length
+            val end = text.indexOf("</string>", contentStart)
+            if (end < 0 || contentStart >= end) return
+            var json = text.substring(contentStart, end)
+            json = json
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&")
+            val arr = JSONArray(json)
+            val mgr = context.getSystemService(AlarmManager::class.java)
+            val now = System.currentTimeMillis()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val at = obj.optLong("scheduledAtMs", 0)
+                val status = obj.optString("status", "")
+                val id = obj.optString("id", "schedule$i")
+                if (at > now && status == "queued") {
+                    val piIntent = Intent(context, ScheduledReceiver::class.java)
+                    val pi = PendingIntent.getBroadcast(
+                        context,
+                        id.hashCode(),
+                        piIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    try {
+                        mgr.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                    } catch (e: SecurityException) {
+                        mgr.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+}
+
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -99,6 +172,28 @@ class MainActivity : FlutterActivity() {
                             ContextCompat.startForegroundService(this, intent)
                             result.success(true)
                         }
+                        "scheduleAlarm" -> {
+                            val at = call.argument<Long>("at") ?: 0L
+                            val idStr = call.argument<String>("id") ?: "schedule"
+                            if (at > 0) {
+                                val mgr = getSystemService(AlarmManager::class.java)
+                                val intent = Intent(this, ScheduledReceiver::class.java)
+                                val pi = PendingIntent.getBroadcast(
+                                    this,
+                                    idStr.hashCode(),
+                                    intent,
+                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                )
+                                try {
+                                    mgr.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                                } catch (e: SecurityException) {
+                                    mgr.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                                }
+                                result.success(true)
+                            } else {
+                                result.success(false)
+                            }
+                        }
                         "stop" -> {
                             stopService(Intent(this, DownloadService::class.java))
                             result.success(true)
@@ -132,6 +227,38 @@ class MainActivity : FlutterActivity() {
                             result.success(true)
                         }
                         else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.success(false)
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rjvibe/update")
+            .setMethodCallHandler { call, result ->
+                try {
+                    if (call.method == "installApk") {
+                        val path = call.argument<String>("path") ?: ""
+                        val file = File(path)
+                        if (!file.exists()) {
+                            result.success(false)
+                        } else {
+                            val uri = FileProvider.getUriForFile(
+                                this,
+                                "$packageName.updatefileprovider",
+                                file
+                            )
+                            val intent = Intent(Intent.ACTION_VIEW)
+                            intent.setDataAndType(
+                                uri,
+                                "application/vnd.android.package-archive"
+                            )
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            startActivity(intent)
+                            result.success(true)
+                        }
+                    } else {
+                        result.notImplemented()
                     }
                 } catch (e: Exception) {
                     result.success(false)

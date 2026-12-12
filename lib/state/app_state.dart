@@ -794,6 +794,10 @@ class AppState extends ChangeNotifier {
   /// Lists the streams available for a YouTube link (used by the download sheet).
   Future<List<YoutubeFormat>> youtubeFormats(String url) => _youtube.fetchFormats(url);
 
+  /// WebVTT captions text for a YouTube link (native subtitle overlay).
+  Future<String?> youtubeCaptions(String url, String? languageCode) =>
+      _youtube.fetchCaptionsText(url, languageCode: languageCode);
+
   /// Best playable HLS playlist URL for a YouTube link (native playback).
   Future<String?> youtubeHlsUrl(String url) => _youtube.bestHlsPlaylistUrl(url);
 
@@ -845,7 +849,9 @@ class AppState extends ChangeNotifier {
     if (alreadyRunning) return DownloadStartOutcome.alreadyActive;
 
     final hasBackend = backendServerUrl.isNotEmpty;
-    final direct = isDirectMediaUrl(cleanUrl) || isImageUrl(cleanUrl);
+    final direct = isDirectMediaUrl(cleanUrl) ||
+        isImageUrl(cleanUrl) ||
+        cleanUrl.toLowerCase().split('?').first.endsWith('.mpd');
     final ytId = extractYouTubeId(cleanUrl);
 
     if (ytId != null) {
@@ -898,9 +904,12 @@ class AppState extends ChangeNotifier {
     final dir = await downloadsDirectory();
     final isHls = _hls.matches(sourceUrl);
     final isDirectResolved = isDirectMediaUrl(sourceUrl) || isImageUrl(sourceUrl);
+    final isDash = sourceUrl.toLowerCase().split('?').first.endsWith('.mpd');
     final ext = isHls
         ? 'ts'
-        : (isDirectResolved
+        : isDash
+            ? 'mp4'
+            : (isDirectResolved
             ? _extensionFromUrl(sourceUrl)
             : (chosenFormat.toUpperCase() == 'MP3' ? 'mp3' : 'mp4'));
     final savePath = '${dir.path}/${_safeFileBase(resolvedTitle, id)}_$id.$ext';
@@ -925,7 +934,7 @@ class AppState extends ChangeNotifier {
       createdAt: _nowStamp(),
       isPrivate: isPrivate,
       durationSec: durationSec,
-      source: isHls ? 'hls' : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
+      source: isDash ? 'dash' : isHls ? 'hls' : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
       trimStartSec: trimStartSec,
       trimEndSec: trimEndSec,
       scheduledAtMs: scheduledAtMs,
@@ -937,6 +946,7 @@ class AppState extends ChangeNotifier {
 
     if (!overLimit) _launchTask(task);
     unawaited(_syncDownloadService());
+    if (scheduledFuture) unawaited(_scheduleNativeAlarm(task));
     return DownloadStartOutcome.started;
   }
 
@@ -998,6 +1008,7 @@ class AppState extends ChangeNotifier {
 
     if (!overLimit) _launchTask(task);
     unawaited(_syncDownloadService());
+    if (scheduledFuture) unawaited(_scheduleNativeAlarm(task));
     return DownloadStartOutcome.started;
   }
 
@@ -1163,6 +1174,67 @@ class AppState extends ChangeNotifier {
       _updateTask(
         task.id,
         (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: _shortError(e)),
+        persist: true,
+      );
+    } finally {
+      _cancelledIds.remove(task.id);
+    }
+  }
+
+  Future<void> _downloadDashStream(DownloadTask task) async {
+    _cancelledIds.remove(task.id);
+    try {
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          status: DownloadStatus.downloading,
+          progress: 0.0,
+        ),
+        persist: false,
+      );
+      final cookie = await _browserCookieHeader(task.url);
+      final ok = await _converter.downloadDashToMp4(
+        task.url,
+        task.filePath,
+        userAgent:
+            'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+        cookieHeader: cookie,
+      );
+      if (_cancelledIds.contains(task.id)) {
+        try {
+          final f = File(task.filePath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+        _updateTask(
+          task.id,
+          (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+          persist: true,
+        );
+        return;
+      }
+      if (!ok) {
+        throw Exception('DASH download failed. Try the browser download button on the page.');
+      }
+      final file = File(task.filePath);
+      final actualSize = await file.exists() ? await file.length() : 0;
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          totalBytes: actualSize > 0 ? actualSize : t.totalBytes,
+          downloadedBytes: actualSize > 0 ? actualSize : t.downloadedBytes,
+          progress: 1.0,
+          status: DownloadStatus.completed,
+        ),
+        persist: true,
+      );
+      await _tryTrim(task);
+    } catch (e) {
+      _updateTask(
+        task.id,
+        (t) => t.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: _shortError(e),
+        ),
         persist: true,
       );
     } finally {
@@ -1503,6 +1575,18 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Asks Android (AlarmManager) to wake the app at the scheduled time;
+  /// a boot receiver re-arms alarms for queued tasks after a reboot.
+  Future<void> _scheduleNativeAlarm(DownloadTask task) async {
+    if (task.scheduledAtMs <= 0) return;
+    try {
+      await _dlServiceChannel.invokeMethod<dynamic>('scheduleAlarm', {
+        'id': task.id,
+        'at': task.scheduledAtMs,
+      });
+    } catch (_) {}
+  }
+
   void _launchTask(DownloadTask task) {
     switch (task.source) {
       case 'youtube':
@@ -1511,6 +1595,9 @@ class AppState extends ChangeNotifier {
         break;
       case 'hls':
         unawaited(_downloadHlsStream(task));
+        break;
+      case 'dash':
+        unawaited(_downloadDashStream(task));
         break;
       case 'backend':
         unawaited(_downloadViaBackend(task));
