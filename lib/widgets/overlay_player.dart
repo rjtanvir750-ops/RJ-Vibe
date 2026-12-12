@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:android_intent_plus/android_intent_plus.dart';
+import 'package:android_intent_plus/android_intent.dart';
+import 'package:android_intent_plus/flag.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:system_alert_window/system_alert_window.dart';
 import 'package:video_player/video_player.dart';
@@ -103,10 +104,9 @@ class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
     await _close();
     try {
       await AndroidIntent(
-        componentName: const ComponentName(
-          'com.rjvibe.app',
-          'com.rjvibe.app.MainActivity',
-        ),
+        action: 'android.intent.action.MAIN',
+        package: 'com.rjvibe.app',
+        componentName: 'com.rjvibe.app/com.rjvibe.app.MainActivity',
         flags: [
           Flag.FLAG_ACTIVITY_NEW_TASK,
           Flag.FLAG_ACTIVITY_SINGLE_TOP,
