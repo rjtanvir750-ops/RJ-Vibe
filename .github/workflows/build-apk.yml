@@ -56,6 +56,8 @@ jobs:
           at = open(ap).read()
           if 'com.chaquo.python")' not in at.split('id("dev.flutter.flutter-gradle-plugin")')[0]:
               at = at.replace('id("com.android.application")', 'id("com.android.application")\n    id("com.chaquo.python")', 1)
+          if 'abiFilters' not in at:
+              at = at.replace('minSdk = 24', 'minSdk = 24\n        ndk { abiFilters.add("arm64-v8a") }', 1)
           if 'chaquopy {' not in at:
               at += '\nchaquopy {\n    defaultConfig {\n        version = "3.12"\n        pip {\n            install("yt-dlp")\n        }\n    }\n}\n'
           if 'buildscript {' not in at:
