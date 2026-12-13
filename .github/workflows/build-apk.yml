@@ -56,7 +56,7 @@ jobs:
           at = open(ap).read()
           if 'com.chaquo.python")' not in at.split('id("dev.flutter.flutter-gradle-plugin")')[0]:
               at = at.replace('id("com.android.application")', 'id("com.android.application")\n    id("com.chaquo.python")', 1)
-          if 'abiFilters' not in at:
+          if 'arm64-v8a' not in at:
               at = at.replace('minSdk = 24', 'minSdk = 24\n        ndk { abiFilters.add("arm64-v8a") }', 1)
           if 'chaquopy {' not in at:
               at += '\nchaquopy {\n    defaultConfig {\n        version = "3.12"\n        pip {\n            install("yt-dlp")\n        }\n    }\n}\n'
@@ -68,6 +68,7 @@ jobs:
               at = 'buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath("com.android.tools.build:gradle:' + _agpVer + '")\n        classpath("com.chaquo.python:gradle:17.2.0")\n    }\n}\n\n' + at
           open(ap, 'w').write(at)
           PYEOF2
+          grep -n "abiFilters" android/app/build.gradle.kts || echo "NO_ABIFILTERS_FOUND"
           sed -i 's/^#\{0,1\}android.newDsl=.*/android.newDsl=false/' android/gradle.properties; echo "android.newDsl=false" >> android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_BEGIN"; cat android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_END"; sed -n '1,20p' android/app/build.gradle.kts
 
       - name: Install dependencies
