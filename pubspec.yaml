@@ -1,7 +1,7 @@
 name: rj_vibe
 description: RJ Vibe - Dark-themed Video Streaming & Media Downloader App
 publish_to: 'none'
-version: 1.6.0+15
+version: 1.6.1+16
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

@@ -60,6 +60,7 @@ class AppState extends ChangeNotifier {
   static const _kAutoCaptions = 'rjv_auto_captions';
   static const _kSearchEngine = 'rjv_search_engine';
   static const _kSafeContent = 'rjv_safe_content';
+  static const _kDataSaver = 'rjv_data_saver';
   static const _kKeepScreenOn = 'rjv_keep_screen_on';
   static const _kLoopPlayback = 'rjv_loop_playback';
   static const _kDefaultSpeed = 'rjv_default_speed';
@@ -106,6 +107,7 @@ class AppState extends ChangeNotifier {
   late final PageMediaExtractor _extractor =
       PageMediaExtractor(_dio, ytdlpExtract: _ytdlpExtract);
   bool _initialized = false;
+  int _lastProgressNotifyMs = 0;
 
   int _currentTabIndex = 0;
   String? _pendingBrowserUrl;
@@ -148,6 +150,10 @@ class AppState extends ChangeNotifier {
   bool autoCaptions = false;
   String searchEngineId = 'google';
   bool safeContent = false;
+
+  /// Saves mobile data: lower video quality, lighter thumbnails,
+  /// fewer feed items per request.
+  bool dataSaver = true;
 
   List<DownloadTask> downloads = [];
   List<DownloadTask> trash = [];
@@ -275,6 +281,7 @@ class AppState extends ChangeNotifier {
     autoCaptions = _prefs?.getBool(_kAutoCaptions) ?? false;
     searchEngineId = _prefs?.getString(_kSearchEngine) ?? 'google';
     safeContent = _prefs?.getBool(_kSafeContent) ?? false;
+    dataSaver = _prefs?.getBool(_kDataSaver) ?? true;
 
     downloads = _decodeList(_kDownloads, DownloadTask.fromJson);
     trash = _decodeList(_kTrash, DownloadTask.fromJson);
@@ -516,6 +523,12 @@ class AppState extends ChangeNotifier {
   void setSearchEngine(String id) {
     searchEngineId = id;
     _prefs?.setString(_kSearchEngine, id);
+    notifyListeners();
+  }
+
+  void setDataSaver(bool value) {
+    dataSaver = value;
+    _prefs?.setBool(_kDataSaver, value);
     notifyListeners();
   }
 
@@ -806,11 +819,15 @@ class AppState extends ChangeNotifier {
       _youtube.fetchCaptionsText(url, languageCode: languageCode);
 
   /// Best playable HLS playlist URL for a YouTube link (native playback).
-  Future<String?> youtubeHlsUrl(String url) => _youtube.bestHlsPlaylistUrl(url);
+  Future<String?> youtubeHlsUrl(String url, {bool? lowData}) =>
+      _youtube.bestHlsPlaylistUrl(url, lowData: lowData ?? dataSaver);
 
   /// Searches videos for the Home page (results stay on Home, downloadable).
-  Future<List<YoutubeSearchResult>> searchYoutubeVideos(String query) =>
-      _youtube.searchVideos(query);
+  Future<List<YoutubeSearchResult>> searchYoutubeVideos(
+    String query, {
+    int? limit,
+  }) =>
+      _youtube.searchVideos(query, limit: limit);
 
   String _extensionFromUrl(String url) {    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
     final dot = path.lastIndexOf('.');
@@ -1958,7 +1975,15 @@ class AppState extends ChangeNotifier {
     if (persist) {
       _saveList(_kDownloads, downloads, (d) => d.toJson());
     }
-    notifyListeners();
+    // Progress ticks change every few hundred ms; rebuilding the whole UI
+    // that often makes scrolling janky, so non-essential updates are
+    // coalesced.
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final statusChanged = previousStatus != downloads[idx].status;
+    if (persist || statusChanged || nowMs - _lastProgressNotifyMs >= 350) {
+      _lastProgressNotifyMs = nowMs;
+      notifyListeners();
+    }
   }
 
   String _nowStamp() {

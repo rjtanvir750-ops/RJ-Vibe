@@ -10,7 +10,7 @@ import '../data/seed_data.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 
-const String appVersion = '1.6.0';
+const String appVersion = '1.6.1';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -148,6 +148,15 @@ class SettingsScreen extends StatelessWidget {
           ),
 
           _sectionLabel(state.tr('GENERAL & PLAYBACK', 'সাধারণ ও প্লেব্যাক')),
+          _switchTile(
+            state,
+            Icons.data_saver_on,
+            const Color(0xFF22C55E),
+            state.tr('Data saver', 'কম ইন্টারনেট মোড'),
+            state.tr('Lower quality & lighter thumbnails on slow networks', 'স্লো ইন্টারনেটে কম ডাটা, দ্রুত লোড'),
+            state.dataSaver,
+            (v) => state.setDataSaver(v),
+          ),
           _settingTile(
             context,
             Icons.download,

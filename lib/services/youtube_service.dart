@@ -151,12 +151,22 @@ class YoutubeService {
   /// Best directly playable stream URL for [urlOrId]: the top HLS muxed
   /// playlist (video+audio), falling back to the best muxed file.
   /// Used for in-app native playback without the YouTube embed chrome.
-  Future<String?> bestHlsPlaylistUrl(String urlOrId) async {
+  ///
+  /// With [lowData] the smallest variant that is still watchable
+  /// (360p–480p) is chosen, which starts much faster on slow networks.
+  Future<String?> bestHlsPlaylistUrl(String urlOrId, {bool lowData = false}) async {
     try {
       final manifest = await _client.videos.streams.getManifest(urlOrId);
-      final hls = manifest.hls.whereType<HlsMuxedStreamInfo>().toList()
-        ..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
-      if (hls.isNotEmpty) return hls.first.url.toString();
+      final hls = manifest.hls.whereType<HlsMuxedStreamInfo>().toList();
+      if (hls.isNotEmpty) {
+        if (lowData) {
+          final small = hls.where((s) => _heightOf(s.qualityLabel) <= 480).toList()
+            ..sort((a, b) => _heightOf(b.qualityLabel).compareTo(_heightOf(a.qualityLabel)));
+          if (small.isNotEmpty) return small.first.url.toString();
+        }
+        hls.sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
+        return hls.first.url.toString();
+      }
       final muxed = manifest.muxed.toList()
         ..sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
       if (muxed.isNotEmpty) return muxed.first.url.toString();
@@ -166,15 +176,23 @@ class YoutubeService {
     }
   }
 
+  int _heightOf(String qualityLabel) {
+    final match = RegExp(r'(\d+)').firstMatch(qualityLabel);
+    return int.tryParse(match?.group(1) ?? '') ?? 0;
+  }
+
   /// Searches YouTube so anything typed on the Home page shows results
   /// right on the Home page (playable and downloadable), with no web
   /// search engine involved.
-  Future<List<YoutubeSearchResult>> searchVideos(String query) async {
+  Future<List<YoutubeSearchResult>> searchVideos(
+    String query, {
+    int? limit,
+  }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const [];
     final list = await _client.search.search(trimmed);
     return list
-        .take(30)
+        .take(limit ?? 30)
         .map(
           (v) => YoutubeSearchResult(
             id: v.id.value,

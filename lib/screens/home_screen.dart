@@ -72,14 +72,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final catId = feedCategories[_selectedCategory].id;
     final topics = _categoryTopics[catId] ?? _categoryTopics['for_you']!;
     final topic = topics[_topicIndex % topics.length];
-    if (mounted) setState(() => _freshLoading = true);
+    if (mounted && _freshVideos.isEmpty) {
+      setState(() => _freshLoading = true);
+    }
     try {
+      // Data saver: fewer items per request so the feed appears fast even
+      // on a slow connection.
       final results = await state
-          .searchYoutubeVideos(topic)
-          .timeout(const Duration(seconds: 10));
+          .searchYoutubeVideos(topic, limit: state.dataSaver ? 12 : 20)
+          .timeout(const Duration(seconds: 12));
       if (!mounted) return;
       setState(() {
-        _freshVideos = results.take(20).toList();
+        _freshVideos = results.take(state.dataSaver ? 12 : 20).toList();
         _freshLoading = false;
       });
     } catch (_) {
@@ -189,6 +193,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Lighter thumbnail variant (mqdefault ~320px) instead of 720p/1080p
+  /// artwork — big saving on mobile data with no visible difference in a
+  /// list.
+  String _thumbUrl(String url, bool dataSaver) {
+    if (!dataSaver) return url;
+    return url
+        .replaceAll('/maxresdefault.jpg', '/mqdefault.jpg')
+        .replaceAll('/sddefault.jpg', '/mqdefault.jpg')
+        .replaceAll('/hqdefault.jpg', '/mqdefault.jpg')
+        .replaceAll('/hq720.jpg', '/mqdefault.jpg');
+  }
+
   /// Professional YouTube-style card: edge-to-edge real thumbnail,
   /// duration badge, channel row below. No fake badges or play button.
   Widget _buildYtResultCard(BuildContext context, AppState state, YoutubeSearchResult r) {
@@ -218,8 +234,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 fit: StackFit.expand,
                 children: [
                   Image.network(
-                    r.thumbnailUrl,
+                    _thumbUrl(r.thumbnailUrl, state.dataSaver),
                     fit: BoxFit.cover,
+                    cacheWidth: state.dataSaver ? 480 : 720,
+                    filterQuality: FilterQuality.low,
                     errorBuilder: (c, e, st) => Image.asset(
                       thumbCinema,
                       fit: BoxFit.cover,

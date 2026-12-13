@@ -935,6 +935,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     Image.network(
                       r.thumbnailUrl,
                       fit: BoxFit.cover,
+                      cacheWidth: 320,
+                      filterQuality: FilterQuality.low,
                       errorBuilder: (c, e, st) => Container(color: const Color(0xFF27272E)),
                     ),
                     if (r.durationSec > 0)
