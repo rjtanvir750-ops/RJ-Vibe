@@ -666,7 +666,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     context,
                     icon: Icons.auto_awesome,
                     color: Colors.amber,
-                    label: state.tr('50 AI Models', '৫০টি AI মডেল'),
+                    label: state.tr('200 AI Tools', '২০০ AI টুলস'),
                     onTap: () => Navigator.pushNamed(context, '/ai-models'),
                   ),
                   const SizedBox(width: 8),

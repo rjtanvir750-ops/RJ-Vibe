@@ -8,9 +8,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/seed_data.dart';
 import '../state/app_state.dart';
+import '../utils/adult_gate.dart';
 import '../utils/formatters.dart';
 
-const String appVersion = '1.7.2';
+const String appVersion = '1.8.0';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -310,6 +311,33 @@ class SettingsScreen extends StatelessWidget {
             state.activeDnsProfile.name,
             onTap: () => Navigator.pushNamed(context, '/adblock-dns'),
           ),
+          _switchTile(
+            state,
+            Icons.folder_special,
+            const Color(0xFFDC2626),
+            state.tr('18+ Adult folder', '১৮+ অ্যাডাল্ট ফোল্ডার'),
+            state.tr(
+              '50 sites · hidden by default',
+              '৫০টি সাইট · ডিফল্টে লুকানো',
+            ),
+            state.showAdultSites,
+            (v) async {
+              if (v) {
+                await confirmAdultAccess(context, state);
+              } else {
+                state.setShowAdultSites(false);
+              }
+            },
+          ),
+          if (state.showAdultSites)
+            _settingTile(
+              context,
+              Icons.folder_open,
+              const Color(0xFFDC2626),
+              state.tr('Open 18+ folder', '১৮+ ফোল্ডার খুলুন'),
+              state.tr('50 adult sites', '৫০টি অ্যাডাল্ট সাইট'),
+              onTap: () => Navigator.pushNamed(context, '/adult-folder'),
+            ),
 
           _sectionLabel(state.tr('APP & SUPPORT', 'অ্যাপ ও সাপোর্ট')),
           _settingTile(

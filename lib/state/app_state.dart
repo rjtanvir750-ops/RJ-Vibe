@@ -56,6 +56,7 @@ class AppState extends ChangeNotifier {
   static const _kAutoCaptions = 'rjv_auto_captions';
   static const _kSearchEngine = 'rjv_search_engine';
   static const _kSafeContent = 'rjv_safe_content';
+  static const _kShowAdultSites = 'rjv_show_adult_sites';
   static const _kDataSaver = 'rjv_data_saver';
   static const _kFeedCache = 'rjv_feed_cache';
   static const _kKeepScreenOn = 'rjv_keep_screen_on';
@@ -147,6 +148,10 @@ class AppState extends ChangeNotifier {
   bool autoCaptions = false;
   String searchEngineId = 'google';
   bool safeContent = false;
+
+  /// Shows the built-in 18+ browser folder. Hidden by default so the folder
+  /// never appears for users who did not opt in.
+  bool showAdultSites = false;
 
   /// Saves mobile data: lower video quality, lighter thumbnails,
   /// fewer feed items per request.
@@ -289,6 +294,7 @@ class AppState extends ChangeNotifier {
     autoCaptions = _prefs?.getBool(_kAutoCaptions) ?? false;
     searchEngineId = _prefs?.getString(_kSearchEngine) ?? 'google';
     safeContent = _prefs?.getBool(_kSafeContent) ?? false;
+    showAdultSites = _prefs?.getBool(_kShowAdultSites) ?? false;
     dataSaver = _prefs?.getBool(_kDataSaver) ?? true;
 
     final feedRaw = _prefs?.getString(_kFeedCache);
@@ -597,6 +603,12 @@ class AppState extends ChangeNotifier {
     if (enabled && selectedDnsId == 'off') {
       setDnsProfile('adguard');
     }
+    notifyListeners();
+  }
+
+  void setShowAdultSites(bool enabled) {
+    showAdultSites = enabled;
+    _prefs?.setBool(_kShowAdultSites, enabled);
     notifyListeners();
   }
 

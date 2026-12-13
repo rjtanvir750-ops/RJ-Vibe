@@ -10,10 +10,10 @@ import 'widgets/download_sheet.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/overlay_player.dart';
 
+import 'screens/adult_folder_screen.dart';
 import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
-import 'screens/home_screen.dart';
-import 'screens/private_vault_screen.dart';
+import 'screens/home_screen.dart';import 'screens/private_vault_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
@@ -190,6 +190,7 @@ class _RJVibeAppState extends State<RJVibeApp> with WidgetsBindingObserver {
           '/adblock-dns': (context) => const AdBlockDnsScreen(),
           '/site-directory': (context) => const SiteDirectoryScreen(),
           '/ai-models': (context) => const AIModelsDirectoryScreen(),
+          '/adult-folder': (context) => const AdultFolderScreen(),
           '/trash': (context) => const TrashScreen(),
           '/how-to-download': (context) => const HowToDownloadScreen(),
         },

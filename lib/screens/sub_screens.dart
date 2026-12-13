@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/seed_data.dart';
+import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 
@@ -853,21 +854,36 @@ class AIModelsDirectoryScreen extends StatefulWidget {
 class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
   String _category = 'All';
   String _query = '';
+  int _source = 0;
 
-  static const _categories = [
+  static const _websiteCategories = [
+    'All',
+    'Chat',
+    'Search',
+    'Image',
+    'Video',
+    'Audio',
+    'Coding',
+    'Productivity',
+  ];
+  static const _githubCategories = [
     'All',
     'LLM',
+    'Frameworks',
     'Coding',
     'Image & Video',
     'Audio & Voice',
-    'Open Source',
+    'Agents',
   ];
+
+  List<AIModelEntry> get _entries =>
+      _source == 0 ? freeAiWebsites : githubAiModels;
 
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
     final q = _query.trim().toLowerCase();
-    final filtered = freeAiModels.where((m) {
+    final filtered = _entries.where((m) {
       final catOk = _category == 'All' || m.category == _category;
       final qOk =
           q.isEmpty ||
@@ -881,19 +897,41 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF131317),
         title: Text(
-          state.tr('50 Free Viral AI Models', '৫০টি ফ্রি ভাইরাল AI মডেল'),
+          _source == 0
+              ? state.tr('100 Free AI Websites', '১০০টি ফ্রি AI ওয়েবসাইট')
+              : state.tr('100 GitHub AI Models', '১০০টি GitHub AI মডেল'),
         ),
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: SegmentedButton<int>(
+              segments: [
+                ButtonSegment(
+                  value: 0,
+                  label: Text(state.tr('Free AI 100', 'ফ্রি AI ১০০')),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  label: Text(state.tr('GitHub 100', 'GitHub ১০০')),
+                ),
+              ],
+              selected: {_source},
+              onSelectionChanged: (sel) => setState(() {
+                _source = sel.first;
+                _category = 'All';
+              }),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: TextField(
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
                 hintText: state.tr(
-                  'Search AI & GitHub models...',
-                  'AI ও GitHub মডেল খুঁজুন...',
+                  'Search 200 AI tools...',
+                  '২০০টি AI টুলের মধ্যে খুঁজুন...',
                 ),
                 prefixIcon: const Icon(Icons.search, color: Color(0xFFEF4444)),
                 filled: true,
@@ -910,9 +948,13 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: _categories.length,
+              itemCount:
+                  (_source == 0 ? _websiteCategories : _githubCategories).length,
               itemBuilder: (_, i) {
-                final cat = _categories[i];
+                final cats = _source == 0
+                    ? _websiteCategories
+                    : _githubCategories;
+                final cat = cats[i];
                 final active = _category == cat;
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),

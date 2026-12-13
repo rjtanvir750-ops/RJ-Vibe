@@ -9,6 +9,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
 import '../state/app_state.dart';
+import '../utils/adult_gate.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
 
@@ -1036,6 +1037,31 @@ class _BrowserScreenState extends State<BrowserScreen> {
             ),
           ],
         ),
+        if (state.showAdultSites) ...[
+          const SizedBox(height: 16),
+          Card(
+            color: const Color(0xFF1F1F24),
+            child: ListTile(
+              leading: const Icon(
+                Icons.folder_special,
+                color: Color(0xFFEF4444),
+              ),
+              title: Text(
+                state.tr('18+ Adult folder (50)', '১৮+ অ্যাডাল্ট ফোল্ডার (৫০)'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                state.tr(
+                  'Hidden folder · 50 adult sites',
+                  'লুকানো ফোল্ডার · ৫০টি অ্যাডাল্ট সাইট',
+                ),
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pushNamed(context, '/adult-folder'),
+            ),
+          ),
+        ],
         if (state.bookmarks.isNotEmpty) ...[
           const SizedBox(height: 18),
           Text(
@@ -1516,6 +1542,32 @@ class _BrowserScreenState extends State<BrowserScreen> {
               Navigator.pop(ctx);
             },
           ),
+          SwitchListTile(
+            value: state.showAdultSites,
+            activeColor: const Color(0xFFEF4444),
+            secondary: const Icon(
+              Icons.folder_special,
+              color: Colors.white70,
+            ),
+            title: Text(
+              state.tr('18+ adult folder', '১৮+ অ্যাডাল্ট ফোল্ডার'),
+            ),
+            subtitle: Text(
+              state.tr(
+                '50 sites · hidden by default',
+                '৫০টি সাইট · ডিফল্টে লুকানো',
+              ),
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            onChanged: (v) {
+              Navigator.pop(ctx);
+              if (v) {
+                confirmAdultAccess(context, state);
+              } else {
+                state.setShowAdultSites(false);
+              }
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.cleaning_services, color: Colors.white70),
             title: Text(state.tr('Clear cache', 'ক্যাশে মুছুন')),
@@ -1552,6 +1604,28 @@ class _BrowserScreenState extends State<BrowserScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
+          if (state.showAdultSites)
+            ListTile(
+              leading: const Icon(
+                Icons.folder_special,
+                color: Color(0xFFEF4444),
+              ),
+              title: Text(
+                state.tr('18+ Adult folder (50)', '১৮+ অ্যাডাল্ট ফোল্ডার (৫০)'),
+              ),
+              subtitle: Text(
+                state.tr(
+                  'Tap to open the hidden folder',
+                  'লুকানো ফোল্ডার খুলতে ট্যাপ করুন',
+                ),
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.pushNamed(context, '/adult-folder');
+              },
+            ),
           if (state.bookmarks.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
