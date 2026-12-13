@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
@@ -45,10 +46,16 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
           _firstPinDraft = null;
           _enteredPin = '';
         });
-        showAppSnackBar(context, state.tr('Vault PIN saved!', 'ভল্ট পিন সেভ হয়েছে!'));
+        showAppSnackBar(
+          context,
+          state.tr('Vault PIN saved!', 'ভল্ট পিন সেভ হয়েছে!'),
+        );
       } else {
         setState(() {
-          _errorMsg = state.tr('PINs did not match. Try again.', 'পিন মেলেনি। আবার চেষ্টা করুন।');
+          _errorMsg = state.tr(
+            'PINs did not match. Try again.',
+            'পিন মেলেনি। আবার চেষ্টা করুন।',
+          );
           _firstPinDraft = null;
           _enteredPin = '';
         });
@@ -104,7 +111,10 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
         children: [
           const Icon(Icons.lock, size: 48, color: Color(0xFFEF4444)),
           const SizedBox(height: 16),
-          Text(headline, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          Text(
+            headline,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -125,7 +135,13 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
           SizedBox(
             height: 20,
             child: _errorMsg != null
-                ? Text(_errorMsg!, style: const TextStyle(color: Color(0xFFEF4444), fontSize: 13))
+                ? Text(
+                    _errorMsg!,
+                    style: const TextStyle(
+                      color: Color(0xFFEF4444),
+                      fontSize: 13,
+                    ),
+                  )
                 : null,
           ),
           const SizedBox(height: 20),
@@ -161,7 +177,14 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
       child: CircleAvatar(
         radius: 32,
         backgroundColor: const Color(0xFF1F1F24),
-        child: Text(digit, style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.w600)),
+        child: Text(
+          digit,
+          style: const TextStyle(
+            fontSize: 22,
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }
@@ -187,7 +210,10 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
             Expanded(
               child: Text(
                 state.tr('18+ Private Sites', '১৮+ প্রাইভেট সাইট'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             Text(
@@ -231,11 +257,18 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.add_circle_outline, color: Color(0xFFEF4444), size: 20),
+                        const Icon(
+                          Icons.add_circle_outline,
+                          color: Color(0xFFEF4444),
+                          size: 20,
+                        ),
                         const SizedBox(height: 2),
                         Text(
                           state.tr('Add site', 'সাইট যোগ করুন'),
-                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey,
+                          ),
                         ),
                       ],
                     ),
@@ -261,7 +294,10 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
                   state.openInAppBrowser(url);
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -273,28 +309,44 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
                               entry.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               host,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, color: Colors.grey),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey,
+                              ),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
                         tooltip: state.tr('Remove site', 'সাইট সরান'),
-                        icon: const Icon(Icons.close, size: 18, color: Colors.white54),
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: Colors.white54,
+                        ),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
                         onPressed: () {
                           state.removeVaultSite(entry);
                           showAppSnackBar(
                             context,
-                            state.tr('Site removed from Vault', 'ভল্ট থেকে সাইট সরানো হয়েছে'),
+                            state.tr(
+                              'Site removed from Vault',
+                              'ভল্ট থেকে সাইট সরানো হয়েছে',
+                            ),
                           );
                         },
                       ),
@@ -309,7 +361,10 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
     );
   }
 
-  Future<void> _showAddVaultSiteDialog(BuildContext context, AppState state) async {
+  Future<void> _showAddVaultSiteDialog(
+    BuildContext context,
+    AppState state,
+  ) async {
     final nameCtrl = TextEditingController();
     final urlCtrl = TextEditingController();
     final saved = await showDialog<bool>(
@@ -345,7 +400,10 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dctx, true),
-            child: Text(state.tr('Add', 'যোগ করুন'), style: const TextStyle(color: Color(0xFFEF4444))),
+            child: Text(
+              state.tr('Add', 'যোগ করুন'),
+              style: const TextStyle(color: Color(0xFFEF4444)),
+            ),
           ),
         ],
       ),
@@ -390,7 +448,10 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
                 _enteredPin = '';
               });
             },
-            child: Text(state.tr('Change PIN', 'পিন বদলান'), style: const TextStyle(color: Color(0xFFEF4444))),
+            child: Text(
+              state.tr('Change PIN', 'পিন বদলান'),
+              style: const TextStyle(color: Color(0xFFEF4444)),
+            ),
           ),
           IconButton(
             tooltip: state.tr('Lock Vault', 'লক করুন'),
@@ -414,7 +475,11 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Column(
                 children: [
-                  const Icon(Icons.lock_open, size: 40, color: Colors.greenAccent),
+                  const Icon(
+                    Icons.lock_open,
+                    size: 40,
+                    color: Colors.greenAccent,
+                  ),
                   const SizedBox(height: 10),
                   Text(
                     state.tr(
@@ -436,21 +501,40 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
                 child: ListTile(
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.asset(item.thumbnailAsset, width: 60, height: 44, fit: BoxFit.cover),
+                    child: Image.asset(
+                      item.thumbnailAsset,
+                      width: 60,
+                      height: 44,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                  title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('${item.quality} • ${formatBytes(item.totalBytes)}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  title: Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '${item.quality} • ${formatBytes(item.totalBytes)}',
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
                         tooltip: state.tr('Unhide', 'ভল্ট থেকে বের করুন'),
-                        icon: const Icon(Icons.visibility, color: Colors.white70),
+                        icon: const Icon(
+                          Icons.visibility,
+                          color: Colors.white70,
+                        ),
                         onPressed: () => state.togglePrivateVault(item.id),
                       ),
                       IconButton(
                         tooltip: state.tr('Delete', 'ডিলিট'),
-                        icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444)),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Color(0xFFEF4444),
+                        ),
                         onPressed: () => state.deleteDownload(item.id),
                       ),
                     ],

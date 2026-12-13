@@ -56,8 +56,7 @@ class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
           : VideoPlayerController.networkUrl(
               Uri.parse(url),
               httpHeaders: const {
-                'User-Agent':
-                    'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+                'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
                 'Referer': 'https://www.youtube.com/',
               },
             );
@@ -107,10 +106,7 @@ class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
         action: 'android.intent.action.MAIN',
         package: 'com.rjvibe.app',
         componentName: 'com.rjvibe.app/com.rjvibe.app.MainActivity',
-        flags: [
-          Flag.FLAG_ACTIVITY_NEW_TASK,
-          Flag.FLAG_ACTIVITY_SINGLE_TOP,
-        ],
+        flags: [Flag.FLAG_ACTIVITY_NEW_TASK, Flag.FLAG_ACTIVITY_SINGLE_TOP],
       ).launch();
     } catch (_) {}
   }
@@ -143,7 +139,11 @@ class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
           children: [
             if (_failed)
               const Center(
-                child: Icon(Icons.error_outline, color: Colors.white38, size: 36),
+                child: Icon(
+                  Icons.error_outline,
+                  color: Colors.white38,
+                  size: 36,
+                ),
               )
             else if (c != null && c.value.isInitialized)
               FittedBox(
@@ -156,17 +156,28 @@ class _OverlayPlayerScreenState extends State<OverlayPlayerScreen> {
               )
             else
               const Center(
-                child: CircularProgressIndicator(color: Color(0xFFEF4444), strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  color: Color(0xFFEF4444),
+                  strokeWidth: 2,
+                ),
               ),
             if (!playing && c != null && c.value.isInitialized)
               const Center(
-                child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 44),
+                child: Icon(
+                  Icons.play_circle_fill,
+                  color: Colors.white70,
+                  size: 44,
+                ),
               ),
             Positioned(
               top: 4,
               left: 4,
               child: IconButton(
-                icon: const Icon(Icons.open_in_full, color: Colors.white, size: 18),
+                icon: const Icon(
+                  Icons.open_in_full,
+                  color: Colors.white,
+                  size: 18,
+                ),
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.black54,
                   padding: EdgeInsets.zero,

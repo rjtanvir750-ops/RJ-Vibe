@@ -31,7 +31,8 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
     if (mounted) setState(() => _loading = true);
     try {
       final ps = await PhotoManager.requestPermissionExtend();
-      final ok = ps == PermissionState.authorized || ps == PermissionState.limited;
+      final ok =
+          ps == PermissionState.authorized || ps == PermissionState.limited;
       if (!ok) {
         if (mounted) {
           setState(() {
@@ -52,8 +53,7 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
         try {
           rel = await path.relativePathAsync;
         } catch (_) {}
-        final isStatus =
-            rel != null && rel.toLowerCase().contains('.statuses');
+        final isStatus = rel != null && rel.toLowerCase().contains('.statuses');
         if (!isStatus) continue;
         var page = 0;
         while (page < 5) {
@@ -84,11 +84,7 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
     final file = await asset.file;
     if (!mounted) return;
     if (file == null) {
-      showAppSnackBar(
-        context,
-        'Could not open this status.',
-        isError: true,
-      );
+      showAppSnackBar(context, 'Could not open this status.', isError: true);
       return;
     }
     Navigator.pushNamed(
@@ -147,7 +143,10 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.play_circle_outline, color: Color(0xFFEF4444)),
+              leading: const Icon(
+                Icons.play_circle_outline,
+                color: Color(0xFFEF4444),
+              ),
               title: Text(state.tr('Watch', 'দেখুন')),
               onTap: () {
                 Navigator.pop(ctx);
@@ -155,7 +154,10 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.download_rounded, color: Color(0xFFEF4444)),
+              leading: const Icon(
+                Icons.download_rounded,
+                color: Color(0xFFEF4444),
+              ),
               title: Text(state.tr('Save to downloads', 'ডাউনলোডে সেভ করুন')),
               onTap: () {
                 Navigator.pop(ctx);
@@ -201,97 +203,115 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
               child: CircularProgressIndicator(color: Color(0xFFEF4444)),
             )
           : _denied
-              ? _deniedView(state)
-              : RefreshIndicator(
-                  color: const Color(0xFFEF4444),
-                  onRefresh: _load,
-                  child: _assets.isEmpty
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 120),
-                            Center(
-                              child: Container(
-                                width: 84,
-                                height: 84,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF142B1C),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.chat_bubble_outline_rounded,
-                                  color: Color(0xFF25D366),
-                                  size: 38,
-                                ),
-                              ),
+          ? _deniedView(state)
+          : RefreshIndicator(
+              color: const Color(0xFFEF4444),
+              onRefresh: _load,
+              child: _assets.isEmpty
+                  ? ListView(
+                      children: [
+                        const SizedBox(height: 120),
+                        Center(
+                          child: Container(
+                            width: 84,
+                            height: 84,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF142B1C),
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(height: 18),
-                            Text(
-                              state.tr('No statuses found', 'কোনো স্ট্যাটাস পাওয়া যায়নি'),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                            child: const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              color: Color(0xFF25D366),
+                              size: 38,
                             ),
-                            const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 36),
-                              child: Text(
-                                state.tr(
-                                  'Open WhatsApp, view a few statuses, then pull down to refresh.',
-                                  'WhatsApp খুলে কয়েকটা স্ট্যাটাস দেখুন, তারপর নিচে টেনে রিফ্রেশ করুন।',
-                                ),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.grey, fontSize: 13),
-                              ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          state.tr(
+                            'No statuses found',
+                            'কোনো স্ট্যাটাস পাওয়া যায়নি',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 36),
+                          child: Text(
+                            state.tr(
+                              'Open WhatsApp, view a few statuses, then pull down to refresh.',
+                              'WhatsApp খুলে কয়েকটা স্ট্যাটাস দেখুন, তারপর নিচে টেনে রিফ্রেশ করুন।',
                             ),
-                          ],
-                        )
-                      : GridView.builder(
-                          padding: const EdgeInsets.all(4),
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : GridView.builder(
+                      padding: const EdgeInsets.all(4),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 3,
                             crossAxisSpacing: 4,
                             mainAxisSpacing: 4,
                           ),
-                          itemCount: _assets.length,
-                          itemBuilder: (ctx, i) {
-                            final asset = _assets[i];
-                            final isVideo = asset.type == AssetType.video;
-                            return GestureDetector(
-                              onTap: () => _openAsset(asset),
-                              onLongPress: () => _showAssetOptions(state, asset),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  _thumb(asset),
-                                  if (isVideo) ...[
-                                    const Center(
-                                      child: Icon(
-                                        Icons.play_circle_fill,
-                                        color: Colors.white70,
-                                        size: 30,
+                      itemCount: _assets.length,
+                      itemBuilder: (ctx, i) {
+                        final asset = _assets[i];
+                        final isVideo = asset.type == AssetType.video;
+                        return GestureDetector(
+                          onTap: () => _openAsset(asset),
+                          onLongPress: () => _showAssetOptions(state, asset),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _thumb(asset),
+                              if (isVideo) ...[
+                                const Center(
+                                  child: Icon(
+                                    Icons.play_circle_fill,
+                                    color: Colors.white70,
+                                    size: 30,
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 6,
+                                  bottom: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.75,
+                                      ),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      formatDuration(asset.duration),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    Positioned(
-                                      left: 6,
-                                      bottom: 6,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(alpha: 0.75),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          formatDuration(asset.duration),
-                                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
     );
   }
 
@@ -302,10 +322,17 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.photo_library_outlined, size: 52, color: Colors.grey),
+            const Icon(
+              Icons.photo_library_outlined,
+              size: 52,
+              color: Colors.grey,
+            ),
             const SizedBox(height: 16),
             Text(
-              state.tr('Photo & video access needed', 'ছবি ও ভিডিও অ্যাক্সেস দরকার'),
+              state.tr(
+                'Photo & video access needed',
+                'ছবি ও ভিডিও অ্যাক্সেস দরকার',
+              ),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
@@ -320,14 +347,19 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
             ),
             const SizedBox(height: 18),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF25D366),
+              ),
               onPressed: () async {
                 await PhotoManager.openSetting();
                 if (mounted) _load();
               },
               child: Text(
                 state.tr('Open Settings', 'সেটিংস খুলুন'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],

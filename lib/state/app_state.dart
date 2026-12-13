@@ -18,11 +18,7 @@ import '../services/page_media_extractor.dart';
 import '../services/youtube_service.dart';
 import '../utils/formatters.dart';
 
-enum DownloadStartOutcome {
-  started,
-  needsBrowserOrServer,
-  alreadyActive,
-}
+enum DownloadStartOutcome { started, needsBrowserOrServer, alreadyActive }
 
 class _DownloadCancelled implements Exception {
   const _DownloadCancelled();
@@ -61,6 +57,7 @@ class AppState extends ChangeNotifier {
   static const _kSearchEngine = 'rjv_search_engine';
   static const _kSafeContent = 'rjv_safe_content';
   static const _kDataSaver = 'rjv_data_saver';
+  static const _kFeedCache = 'rjv_feed_cache';
   static const _kKeepScreenOn = 'rjv_keep_screen_on';
   static const _kLoopPlayback = 'rjv_loop_playback';
   static const _kDefaultSpeed = 'rjv_default_speed';
@@ -82,8 +79,7 @@ class AppState extends ChangeNotifier {
       receiveTimeout: const Duration(minutes: 30),
       followRedirects: true,
       headers: {
-        'User-Agent':
-            'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
       },
     ),
   );
@@ -95,17 +91,18 @@ class AppState extends ChangeNotifier {
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
   bool _notificationsReady = false;
-  static const MethodChannel _dlServiceChannel =
-      MethodChannel('rjvibe/downloadService');
-  static const MethodChannel _storageChannel =
-      MethodChannel('rjvibe/storage');
-  static const MethodChannel _ytdlpChannel =
-      MethodChannel('rjvibe/ytdlp');
+  static const MethodChannel _dlServiceChannel = MethodChannel(
+    'rjvibe/downloadService',
+  );
+  static const MethodChannel _storageChannel = MethodChannel('rjvibe/storage');
+  static const MethodChannel _ytdlpChannel = MethodChannel('rjvibe/ytdlp');
   bool _dlServiceRunning = false;
   int _lastServiceSyncMs = 0;
   late final HlsDownloader _hls = HlsDownloader(_dio);
-  late final PageMediaExtractor _extractor =
-      PageMediaExtractor(_dio, ytdlpExtract: _ytdlpExtract);
+  late final PageMediaExtractor _extractor = PageMediaExtractor(
+    _dio,
+    ytdlpExtract: _ytdlpExtract,
+  );
   bool _initialized = false;
   int _lastProgressNotifyMs = 0;
 
@@ -155,6 +152,10 @@ class AppState extends ChangeNotifier {
   /// fewer feed items per request.
   bool dataSaver = true;
 
+  /// Last successfully loaded Home feed, restored instantly on launch so the
+  /// first screen is never empty while the network call is running.
+  List<YoutubeSearchResult> cachedFeed = const [];
+
   List<DownloadTask> downloads = [];
   List<DownloadTask> trash = [];
   List<WatchLaterItem> watchLater = [];
@@ -174,8 +175,7 @@ class AppState extends ChangeNotifier {
   bool miniPlayerIsLocal = false;
   int miniPlayerPositionMs = 0;
 
-  bool get hasMiniPlayer =>
-      miniPlayerUrl != null && miniPlayerUrl!.isNotEmpty;
+  bool get hasMiniPlayer => miniPlayerUrl != null && miniPlayerUrl!.isNotEmpty;
 
   void startMiniPlayer({
     required String title,
@@ -198,6 +198,7 @@ class AppState extends ChangeNotifier {
     miniPlayerPositionMs = 0;
     notifyListeners();
   }
+
   final Map<String, int> playbackPositions = {};
 
   bool get isInitialized => _initialized;
@@ -208,10 +209,16 @@ class AppState extends ChangeNotifier {
 
   String tr(String en, String bn) => language == 'bn' ? bn : en;
 
-  int get activeDownloadCount =>
-      downloads.where((d) => d.status == DownloadStatus.downloading || d.status == DownloadStatus.queued).length;
+  int get activeDownloadCount => downloads
+      .where(
+        (d) =>
+            d.status == DownloadStatus.downloading ||
+            d.status == DownloadStatus.queued,
+      )
+      .length;
 
-  int get completedDownloadCount => downloads.where((d) => d.status == DownloadStatus.completed).length;
+  int get completedDownloadCount =>
+      downloads.where((d) => d.status == DownloadStatus.completed).length;
 
   int get totalStorageUsedBytes {
     int total = 0;
@@ -224,9 +231,9 @@ class AppState extends ChangeNotifier {
   }
 
   DnsProfile get activeDnsProfile => dnsProfiles.firstWhere(
-        (d) => d.id == selectedDnsId,
-        orElse: () => dnsProfiles.first,
-      );
+    (d) => d.id == selectedDnsId,
+    orElse: () => dnsProfiles.first,
+  );
 
   SearchEngineEntry get activeSearchEngine => searchEngineById(searchEngineId);
 
@@ -245,7 +252,8 @@ class AppState extends ChangeNotifier {
 
     language = _prefs?.getString(_kLanguage) ?? 'bn';
     profileName = _prefs?.getString(_kProfileName) ?? 'Tanvir Hossain';
-    profileEmail = _prefs?.getString(_kProfileEmail) ?? 'tanvirhossianr@gmail.com';
+    profileEmail =
+        _prefs?.getString(_kProfileEmail) ?? 'tanvirhossianr@gmail.com';
     preferredQuality = _prefs?.getString(_kPreferredQuality) ?? '1080p';
     preferredCodec = _prefs?.getString(_kPreferredCodec) ?? 'Default';
     autoSelectFormat = _prefs?.getBool(_kAutoSelectFormat) ?? true;
@@ -283,6 +291,30 @@ class AppState extends ChangeNotifier {
     safeContent = _prefs?.getBool(_kSafeContent) ?? false;
     dataSaver = _prefs?.getBool(_kDataSaver) ?? true;
 
+    final feedRaw = _prefs?.getString(_kFeedCache);
+    if (feedRaw != null && feedRaw.isNotEmpty) {
+      try {
+        final decodedFeed = jsonDecode(feedRaw);
+        if (decodedFeed is List) {
+          cachedFeed = decodedFeed
+              .whereType<Map>()
+              .map(
+                (m) => YoutubeSearchResult(
+                  id: m['id']?.toString() ?? '',
+                  title: m['ti']?.toString() ?? '',
+                  author: m['au']?.toString() ?? '',
+                  durationSec: (m['du'] as num?)?.toInt() ?? 0,
+                  viewCount: (m['vi'] as num?)?.toInt() ?? 0,
+                  thumbnailUrl: m['th']?.toString() ?? '',
+                  url: m['ur']?.toString() ?? '',
+                ),
+              )
+              .where((v) => v.url.isNotEmpty && v.title.isNotEmpty)
+              .toList();
+        }
+      } catch (_) {}
+    }
+
     downloads = _decodeList(_kDownloads, DownloadTask.fromJson);
     trash = _decodeList(_kTrash, DownloadTask.fromJson);
     watchLater = _decodeList(_kWatchLater, WatchLaterItem.fromJson);
@@ -309,31 +341,53 @@ class AppState extends ChangeNotifier {
 
     if (bookmarks.isEmpty) {
       bookmarks = const [
-        BrowserEntry(url: 'https://www.youtube.com', title: 'YouTube', timestamp: 'Pinned'),
-        BrowserEntry(url: 'https://archive.org/details/movies', title: 'Internet Archive Cinema', timestamp: 'Pinned'),
+        BrowserEntry(
+          url: 'https://www.youtube.com',
+          title: 'YouTube',
+          timestamp: 'Pinned',
+        ),
+        BrowserEntry(
+          url: 'https://archive.org/details/movies',
+          title: 'Internet Archive Cinema',
+          timestamp: 'Pinned',
+        ),
       ];
     }
 
     _initialized = true;
-    await _initNotifications();
+    // Startup must never wait for the notification plugin or its permission
+    // dialog; notifications are wired up in the background.
+    unawaited(_initNotifications());
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
-      _scheduleTimer = Timer.periodic(const Duration(seconds: 30), (_) => _pumpQueue());
+      _scheduleTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => _pumpQueue(),
+      );
     }
     notifyListeners();
   }
 
-  List<T> _decodeList<T>(String key, T Function(Map<String, dynamic>) fromJson) {
+  List<T> _decodeList<T>(
+    String key,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
     final raw = _prefs?.getString(key);
     if (raw == null || raw.isEmpty) return [];
     try {
       final decoded = jsonDecode(raw) as List<dynamic>;
-      return decoded.map((e) => fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      return decoded
+          .map((e) => fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     } catch (_) {
       return [];
     }
   }
 
-  Future<void> _saveList<T>(String key, List<T> items, Map<String, dynamic> Function(T) toJson) async {
+  Future<void> _saveList<T>(
+    String key,
+    List<T> items,
+    Map<String, dynamic> Function(T) toJson,
+  ) async {
     await _prefs?.setString(key, jsonEncode(items.map(toJson).toList()));
   }
 
@@ -470,7 +524,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateNotifications({bool? progress, bool? complete, bool? recommended, bool? tools}) {
+  void updateNotifications({
+    bool? progress,
+    bool? complete,
+    bool? recommended,
+    bool? tools,
+  }) {
     if (progress != null) {
       notifyProgress = progress;
       _prefs?.setBool(_kNotifyProgress, progress);
@@ -574,7 +633,9 @@ class AppState extends ChangeNotifier {
       0,
       BrowserEntry(
         url: clean,
-        title: title.trim().isEmpty ? Uri.tryParse(clean)?.host ?? clean : title.trim(),
+        title: title.trim().isEmpty
+            ? Uri.tryParse(clean)?.host ?? clean
+            : title.trim(),
         timestamp: DateTime.now().millisecondsSinceEpoch.toString(),
       ),
     );
@@ -591,7 +652,8 @@ class AppState extends ChangeNotifier {
   void addCustomShortcut(String title, String url) {
     final clean = url.trim();
     if (clean.isEmpty) return;
-    final normalized = (clean.startsWith('http://') || clean.startsWith('https://'))
+    final normalized =
+        (clean.startsWith('http://') || clean.startsWith('https://'))
         ? clean
         : 'https://$clean';
     customShortcuts.insert(
@@ -812,7 +874,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Lists the streams available for a YouTube link (used by the download sheet).
-  Future<List<YoutubeFormat>> youtubeFormats(String url) => _youtube.fetchFormats(url);
+  Future<List<YoutubeFormat>> youtubeFormats(String url) =>
+      _youtube.fetchFormats(url);
 
   /// WebVTT captions text for a YouTube link (native subtitle overlay).
   Future<String?> youtubeCaptions(String url, String? languageCode) =>
@@ -822,14 +885,89 @@ class AppState extends ChangeNotifier {
   Future<String?> youtubeHlsUrl(String url, {bool? lowData}) =>
       _youtube.bestHlsPlaylistUrl(url, lowData: lowData ?? dataSaver);
 
+  /// Playable HLS stream for a YouTube link. This is the fast path only:
+  /// if it can't resolve quickly the player switches straight to the
+  /// embedded player instead of waiting for the slow Python engine.
+  Future<String?> resolveYoutubePlayback(String url) async {
+    try {
+      final hls = await _youtube
+          .bestHlsPlaylistUrl(url, lowData: dataSaver)
+          .timeout(const Duration(seconds: 3));
+      if (hls != null && hls.isNotEmpty) return hls;
+    } catch (_) {}
+    return null;
+  }
+
+  /// Fast watch-page metadata (views, likes, channel, description).
+  Future<RemoteVideoInfo?> fetchVideoInfo(String url) =>
+      _youtube.fetchVideoInfo(url);
+
+  /// YouTube's built-in related videos for the "Up next" row.
+  Future<List<YoutubeSearchResult>> relatedVideos(String url) =>
+      _youtube.relatedVideos(url);
+
+  Future<List<YoutubeSearchResult>>? _homeFeedFuture;
+
+  /// The Home feed is requested once and shared between the splash prefetch
+  /// and the Home screen, so it starts loading before the UI appears.
+  Future<List<YoutubeSearchResult>> homeFeed() {
+    final running = _homeFeedFuture;
+    if (running != null) return running;
+    final future =
+        searchYoutubeVideos('trending today', limit: dataSaver ? 12 : 20)
+            .timeout(const Duration(seconds: 12))
+            .then((items) {
+              if (items.isNotEmpty) cacheFeed(items);
+              return items;
+            })
+            .catchError((Object _) => const <YoutubeSearchResult>[]);
+    _homeFeedFuture = future;
+    return future;
+  }
+
+  /// Starts loading the Home feed while the splash screen is still visible.
+  void prefetchHomeFeed() {
+    unawaited(homeFeed());
+  }
+
+  void resetHomeFeed() {
+    _homeFeedFuture = null;
+  }
+
+  /// Saves the current Home feed for instant display next launch.
+  void cacheFeed(List<YoutubeSearchResult> items) {
+    if (items.isEmpty) return;
+    cachedFeed = items.take(12).toList();
+    try {
+      _prefs?.setString(
+        _kFeedCache,
+        jsonEncode(
+          cachedFeed
+              .map(
+                (v) => {
+                  'id': v.id,
+                  'ti': v.title,
+                  'au': v.author,
+                  'du': v.durationSec,
+                  'vi': v.viewCount,
+                  'th': v.thumbnailUrl,
+                  'ur': v.url,
+                },
+              )
+              .toList(),
+        ),
+      );
+    } catch (_) {}
+  }
+
   /// Searches videos for the Home page (results stay on Home, downloadable).
   Future<List<YoutubeSearchResult>> searchYoutubeVideos(
     String query, {
     int? limit,
-  }) =>
-      _youtube.searchVideos(query, limit: limit);
+  }) => _youtube.searchVideos(query, limit: limit);
 
-  String _extensionFromUrl(String url) {    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+  String _extensionFromUrl(String url) {
+    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
     final dot = path.lastIndexOf('.');
     if (dot >= 0 && dot < path.length - 1) {
       final ext = path.substring(dot + 1);
@@ -843,10 +981,7 @@ class AppState extends ChangeNotifier {
   Future<String?> _ytdlpExtract(String url, String? cookieHeader) async {
     try {
       return await _ytdlpChannel
-          .invokeMethod<String>('extract', {
-            'url': url,
-            'cookie': cookieHeader,
-          })
+          .invokeMethod<String>('extract', {'url': url, 'cookie': cookieHeader})
           .timeout(const Duration(seconds: 90));
     } catch (_) {
       return null;
@@ -888,10 +1023,18 @@ class AppState extends ChangeNotifier {
   }
 
   /// Items of a YouTube playlist, channel uploads or album link.
-  Future<List<PlaylistEntryItem>> fetchPlaylist(String url, {int limit = 100}) async {
+  Future<List<PlaylistEntryItem>> fetchPlaylist(
+    String url, {
+    int limit = 100,
+  }) async {
     if (url.trim().isEmpty) return const [];
     final cookie = await _browserCookieHeader(url);
-    final data = await _ytdlpBridge('playlist', url, cookie: cookie, limit: limit);
+    final data = await _ytdlpBridge(
+      'playlist',
+      url,
+      cookie: cookie,
+      limit: limit,
+    );
     final raw = data?['entries'];
     if (raw is! List) return const [];
     return raw
@@ -905,7 +1048,12 @@ class AppState extends ChangeNotifier {
   Future<List<RemoteComment>> fetchComments(String url, {int limit = 5}) async {
     if (url.trim().isEmpty) return const [];
     final cookie = await _browserCookieHeader(url);
-    final data = await _ytdlpBridge('comments', url, cookie: cookie, limit: limit);
+    final data = await _ytdlpBridge(
+      'comments',
+      url,
+      cookie: cookie,
+      limit: limit,
+    );
     final raw = data?['comments'];
     if (raw is! List) return const [];
     return raw.whereType<Map>().map((c) {
@@ -944,16 +1092,21 @@ class AppState extends ChangeNotifier {
     int trimEndSec = 0,
     int scheduledAtMs = 0,
   }) async {
+    unawaited(ensureNotificationPermission());
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return DownloadStartOutcome.needsBrowserOrServer;
 
     final alreadyRunning = downloads.any(
-      (d) => d.url == cleanUrl && (d.status == DownloadStatus.downloading || d.status == DownloadStatus.queued),
+      (d) =>
+          d.url == cleanUrl &&
+          (d.status == DownloadStatus.downloading ||
+              d.status == DownloadStatus.queued),
     );
     if (alreadyRunning) return DownloadStartOutcome.alreadyActive;
 
     final hasBackend = backendServerUrl.isNotEmpty;
-    final direct = isDirectMediaUrl(cleanUrl) ||
+    final direct =
+        isDirectMediaUrl(cleanUrl) ||
         isImageUrl(cleanUrl) ||
         cleanUrl.toLowerCase().split('?').first.endsWith('.mpd');
     final ytId = extractYouTubeId(cleanUrl);
@@ -962,7 +1115,9 @@ class AppState extends ChangeNotifier {
       // Resolve the best muxed stream on-device (works without a server).
       try {
         final streams = await _youtube.fetchFormats(cleanUrl);
-        final video = streams.where((f) => f.kind == YoutubeFormatKind.video).toList();
+        final video = streams
+            .where((f) => f.kind == YoutubeFormatKind.video)
+            .toList();
         final chosen = video.isNotEmpty ? video.first : streams.first;
         return await startYoutubeDownload(
           title: title,
@@ -1009,22 +1164,24 @@ class AppState extends ChangeNotifier {
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final dir = await downloadsDirectory();
     final isHls = _hls.matches(sourceUrl);
-    final isDirectResolved = isDirectMediaUrl(sourceUrl) || isImageUrl(sourceUrl);
+    final isDirectResolved =
+        isDirectMediaUrl(sourceUrl) || isImageUrl(sourceUrl);
     final isDash = sourceUrl.toLowerCase().split('?').first.endsWith('.mpd');
     final ext = mergedAudioUrl != null
         ? 'mp4'
         : isHls
-            ? 'ts'
-            : isDash
-                ? 'mp4'
-                : (isDirectResolved
-            ? _extensionFromUrl(sourceUrl)
-            : (chosenFormat.toUpperCase() == 'MP3' ? 'mp3' : 'mp4'));
+        ? 'ts'
+        : isDash
+        ? 'mp4'
+        : (isDirectResolved
+              ? _extensionFromUrl(sourceUrl)
+              : (chosenFormat.toUpperCase() == 'MP3' ? 'mp3' : 'mp4'));
     final savePath = '${dir.path}/${_safeFileBase(resolvedTitle, id)}_$id.$ext';
 
     final scheduledFuture =
         scheduledAtMs > DateTime.now().millisecondsSinceEpoch;
-    final overLimit = scheduledFuture ||
+    final overLimit =
+        scheduledFuture ||
         downloads.where((d) => d.status == DownloadStatus.downloading).length >=
             maxConcurrentDownloads;
     final task = DownloadTask(
@@ -1045,10 +1202,10 @@ class AppState extends ChangeNotifier {
       source: mergedAudioUrl != null
           ? 'merged'
           : isDash
-              ? 'dash'
-              : isHls
-                  ? 'hls'
-                  : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
+          ? 'dash'
+          : isHls
+          ? 'hls'
+          : (hasBackend && !isDirectResolved ? 'backend' : 'direct'),
       audioUrl: mergedAudioUrl,
       trimStartSec: trimStartSec,
       trimEndSec: trimEndSec,
@@ -1074,6 +1231,7 @@ class AppState extends ChangeNotifier {
     bool isPrivate = false,
     String thumbnailAsset = thumbCinema,
   }) async {
+    unawaited(ensureNotificationPermission());
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return DownloadStartOutcome.needsBrowserOrServer;
     final alreadyRunning = downloads.any(
@@ -1097,14 +1255,13 @@ class AppState extends ChangeNotifier {
     final ext = lower.endsWith('.webm')
         ? 'webm'
         : lower.endsWith('.mp3')
-            ? 'mp3'
-            : 'm4a';
+        ? 'mp3'
+        : 'm4a';
     final savePath =
         '${dir.path}/${_safeFileBase(media.title ?? title, id)}_$id.$ext';
 
-    final overLimit = downloads
-            .where((d) => d.status == DownloadStatus.downloading)
-            .length >=
+    final overLimit =
+        downloads.where((d) => d.status == DownloadStatus.downloading).length >=
         maxConcurrentDownloads;
     final task = DownloadTask(
       id: id,
@@ -1148,9 +1305,13 @@ class AppState extends ChangeNotifier {
     int trimEndSec = 0,
     int scheduledAtMs = 0,
   }) async {
+    unawaited(ensureNotificationPermission());
     final cleanUrl = url.trim();
     final alreadyRunning = downloads.any(
-      (d) => d.url == cleanUrl && (d.status == DownloadStatus.downloading || d.status == DownloadStatus.queued),
+      (d) =>
+          d.url == cleanUrl &&
+          (d.status == DownloadStatus.downloading ||
+              d.status == DownloadStatus.queued),
     );
     if (alreadyRunning) return DownloadStartOutcome.alreadyActive;
 
@@ -1160,7 +1321,8 @@ class AppState extends ChangeNotifier {
 
     final scheduledFuture =
         scheduledAtMs > DateTime.now().millisecondsSinceEpoch;
-    final overLimit = scheduledFuture ||
+    final overLimit =
+        scheduledFuture ||
         downloads.where((d) => d.status == DownloadStatus.downloading).length >=
             maxConcurrentDownloads;
     final task = DownloadTask(
@@ -1211,7 +1373,9 @@ class AppState extends ChangeNotifier {
           if (nowMs - lastNotifyMs < 300 && received < total) return;
           lastNotifyMs = nowMs;
           final overall = total > 0 ? total : task.totalBytes;
-          final progress = overall > 0 ? (received / overall).clamp(0.0, 1.0) : 0.0;
+          final progress = overall > 0
+              ? (received / overall).clamp(0.0, 1.0)
+              : 0.0;
           _updateTask(
             task.id,
             (t) => t.copyWith(
@@ -1228,7 +1392,10 @@ class AppState extends ChangeNotifier {
       if (!finished) {
         _updateTask(
           task.id,
-          (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+          (t) => t.copyWith(
+            status: DownloadStatus.paused,
+            errorMessage: 'Cancelled',
+          ),
           persist: true,
         );
         return;
@@ -1333,7 +1500,10 @@ class AppState extends ChangeNotifier {
       if (!finished) {
         _updateTask(
           task.id,
-          (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+          (t) => t.copyWith(
+            status: DownloadStatus.paused,
+            errorMessage: 'Cancelled',
+          ),
           persist: true,
         );
         return;
@@ -1356,7 +1526,10 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       _updateTask(
         task.id,
-        (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: _shortError(e)),
+        (t) => t.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: _shortError(e),
+        ),
         persist: true,
       );
     } finally {
@@ -1437,10 +1610,7 @@ class AppState extends ChangeNotifier {
       );
       _updateTask(
         task.id,
-        (t) => t.copyWith(
-          status: DownloadStatus.downloading,
-          progress: 0.95,
-        ),
+        (t) => t.copyWith(status: DownloadStatus.downloading, progress: 0.95),
         persist: false,
       );
       final ok = await _converter.mergeAudioVideo(
@@ -1449,7 +1619,9 @@ class AppState extends ChangeNotifier {
         task.filePath,
       );
       if (!ok) {
-        throw Exception('Could not merge video and audio. Try another quality.');
+        throw Exception(
+          'Could not merge video and audio. Try another quality.',
+        );
       }
       final file = File(task.filePath);
       final actualSize = await file.exists() ? await file.length() : 0;
@@ -1467,7 +1639,10 @@ class AppState extends ChangeNotifier {
     } on _DownloadCancelled {
       _updateTask(
         task.id,
-        (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+        (t) => t.copyWith(
+          status: DownloadStatus.paused,
+          errorMessage: 'Cancelled',
+        ),
         persist: true,
       );
     } catch (e) {
@@ -1495,18 +1670,14 @@ class AppState extends ChangeNotifier {
     try {
       _updateTask(
         task.id,
-        (t) => t.copyWith(
-          status: DownloadStatus.downloading,
-          progress: 0.0,
-        ),
+        (t) => t.copyWith(status: DownloadStatus.downloading, progress: 0.0),
         persist: false,
       );
       final cookie = await _browserCookieHeader(task.url);
       final ok = await _converter.downloadDashToMp4(
         task.url,
         task.filePath,
-        userAgent:
-            'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+        userAgent: 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
         cookieHeader: cookie,
       );
       if (_cancelledIds.contains(task.id)) {
@@ -1516,13 +1687,18 @@ class AppState extends ChangeNotifier {
         } catch (_) {}
         _updateTask(
           task.id,
-          (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+          (t) => t.copyWith(
+            status: DownloadStatus.paused,
+            errorMessage: 'Cancelled',
+          ),
           persist: true,
         );
         return;
       }
       if (!ok) {
-        throw Exception('DASH download failed. Try the browser download button on the page.');
+        throw Exception(
+          'DASH download failed. Try the browser download button on the page.',
+        );
       }
       final file = File(task.filePath);
       final actualSize = await file.exists() ? await file.length() : 0;
@@ -1604,7 +1780,10 @@ class AppState extends ChangeNotifier {
       if (CancelToken.isCancel(e)) {
         _updateTask(
           task.id,
-          (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+          (t) => t.copyWith(
+            status: DownloadStatus.paused,
+            errorMessage: 'Cancelled',
+          ),
           persist: true,
         );
       } else {
@@ -1620,7 +1799,10 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       _updateTask(
         task.id,
-        (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: _shortError(e)),
+        (t) => t.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: _shortError(e),
+        ),
         persist: true,
       );
     } finally {
@@ -1656,27 +1838,41 @@ class AppState extends ChangeNotifier {
         if (_cancelledIds.contains(task.id)) {
           _updateTask(
             task.id,
-            (t) => t.copyWith(status: DownloadStatus.paused, errorMessage: 'Cancelled'),
+            (t) => t.copyWith(
+              status: DownloadStatus.paused,
+              errorMessage: 'Cancelled',
+            ),
             persist: true,
           );
           return;
         }
         await Future.delayed(const Duration(seconds: 2));
-        final statusRes = await _dio.get('$backendServerUrl/api/download/status/$jobId');
+        final statusRes = await _dio.get(
+          '$backendServerUrl/api/download/status/$jobId',
+        );
         final statusData = statusRes.data as Map<String, dynamic>;
         final st = statusData['status']?.toString() ?? '';
-        final pct = ((statusData['progress'] as num?)?.toDouble() ?? 0.0) / 100.0;
+        final pct =
+            ((statusData['progress'] as num?)?.toDouble() ?? 0.0) / 100.0;
 
         if (st == 'completed') {
-          await _downloadDirectFile(task, '$backendServerUrl/api/download/file/$jobId');
+          await _downloadDirectFile(
+            task,
+            '$backendServerUrl/api/download/file/$jobId',
+          );
           return;
         }
         if (st == 'failed') {
-          throw Exception(statusData['error']?.toString() ?? 'Server extraction failed');
+          throw Exception(
+            statusData['error']?.toString() ?? 'Server extraction failed',
+          );
         }
         _updateTask(
           task.id,
-          (t) => t.copyWith(progress: pct.clamp(0.0, 0.95), status: DownloadStatus.downloading),
+          (t) => t.copyWith(
+            progress: pct.clamp(0.0, 0.95),
+            status: DownloadStatus.downloading,
+          ),
           persist: false,
         );
       }
@@ -1684,7 +1880,10 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       _updateTask(
         task.id,
-        (t) => t.copyWith(status: DownloadStatus.failed, errorMessage: _shortError(e)),
+        (t) => t.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: _shortError(e),
+        ),
         persist: true,
       );
     }
@@ -1763,7 +1962,9 @@ class AppState extends ChangeNotifier {
       0,
       task.copyWith(
         status: exists ? DownloadStatus.completed : DownloadStatus.failed,
-        errorMessage: exists ? null : 'File was removed from the device. Retry to download again.',
+        errorMessage: exists
+            ? null
+            : 'File was removed from the device. Retry to download again.',
       ),
     );
     await _saveList(_kDownloads, downloads, (d) => d.toJson());
@@ -1803,15 +2004,25 @@ class AppState extends ChangeNotifier {
         ),
       );
       _notificationsReady = true;
-      try {
-        final androidImpl = _notifications
-            .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin>();
-        await androidImpl?.requestNotificationsPermission();
-      } catch (_) {}
     } catch (_) {
       _notificationsReady = false;
     }
+  }
+
+  bool _notificationPermissionAsked = false;
+
+  /// Asked once, the first time the user starts a download — never on app
+  /// launch (a startup permission dialog used to hold the splash screen).
+  Future<void> ensureNotificationPermission() async {
+    if (_notificationPermissionAsked || !_notificationsReady) return;
+    _notificationPermissionAsked = true;
+    try {
+      final androidImpl = _notifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await androidImpl?.requestNotificationsPermission();
+    } catch (_) {}
   }
 
   Future<void> _showDownloadCompleteNotification(DownloadTask task) async {
@@ -1929,9 +2140,8 @@ class AppState extends ChangeNotifier {
   /// Starts queued downloads while there is a free slot
   /// (maxConcurrentDownloads setting).
   void _pumpQueue() {
-    int running() => downloads
-        .where((d) => d.status == DownloadStatus.downloading)
-        .length;
+    int running() =>
+        downloads.where((d) => d.status == DownloadStatus.downloading).length;
     while (running() < maxConcurrentDownloads) {
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       DownloadTask? next;

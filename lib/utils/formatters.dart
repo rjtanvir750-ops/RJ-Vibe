@@ -101,13 +101,19 @@ String? extractYouTubeId(String url) {
   return null;
 }
 
-void showAppSnackBar(BuildContext context, String message, {bool isError = false}) {
+void showAppSnackBar(
+  BuildContext context,
+  String message, {
+  bool isError = false,
+}) {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).hideCurrentSnackBar();
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(message, style: const TextStyle(color: Colors.white)),
-      backgroundColor: isError ? const Color(0xFFB91C1C) : const Color(0xFF27272E),
+      backgroundColor: isError
+          ? const Color(0xFFB91C1C)
+          : const Color(0xFF27272E),
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 2),
     ),

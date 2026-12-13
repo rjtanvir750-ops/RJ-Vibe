@@ -61,7 +61,14 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
     final children = <Widget>[];
     for (var i = 0; i < rows.length; i++) {
       if (i > 0) {
-        children.add(const Divider(color: Colors.white10, height: 1, indent: 66, endIndent: 14));
+        children.add(
+          const Divider(
+            color: Colors.white10,
+            height: 1,
+            indent: 66,
+            endIndent: 14,
+          ),
+        );
       }
       children.add(rows[i]);
     }
@@ -110,9 +117,18 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -123,7 +139,13 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
                 color: const Color(0xFF26262E),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              child: Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             const SizedBox(width: 4),
             const Icon(Icons.chevron_right, color: Colors.grey, size: 18),
@@ -151,9 +173,18 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
               ],
             ),
           ),
@@ -186,9 +217,16 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
             final selected = opt == current;
             return ListTile(
               dense: true,
-              title: Text(opt, style: TextStyle(fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
+              title: Text(
+                opt,
+                style: TextStyle(
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
               trailing: Icon(
-                selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
                 color: selected ? const Color(0xFFEF4444) : Colors.grey,
                 size: 20,
               ),
@@ -215,7 +253,10 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
       builder: (dctx) => AlertDialog(
         backgroundColor: const Color(0xFF1F1F24),
         title: Text(state.tr('Download path', 'ডাউনলোড পাথ')),
-        content: SelectableText(dir.path, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        content: SelectableText(
+          dir.path,
+          style: const TextStyle(fontSize: 12, color: Colors.white70),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dctx),
@@ -248,7 +289,10 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               icon: Icons.high_quality_outlined,
               iconBg: const Color(0xFF2E1065),
               title: state.tr('Preferred quality', 'পছন্দের কোয়ালিটি'),
-              subtitle: state.tr('Auto-selected for new video links', 'নতুন ভিডিও লিংকের জন্য অটো-সিলেক্ট হবে'),
+              subtitle: state.tr(
+                'Auto-selected for new video links',
+                'নতুন ভিডিও লিংকের জন্য অটো-সিলেক্ট হবে',
+              ),
               value: state.preferredQuality,
               onTap: () => _pickOne(
                 context,
@@ -263,7 +307,10 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               icon: Icons.video_library_outlined,
               iconBg: const Color(0xFF172E4D),
               title: state.tr('Preferred format', 'পছন্দের ফরম্যাট'),
-              subtitle: state.tr('Preferred container; falls back to closest if unavailable', 'পছন্দের কন্টেইনার; না পেলে কাছাকাছি ফরম্যাট নেওয়া হবে'),
+              subtitle: state.tr(
+                'Preferred container; falls back to closest if unavailable',
+                'পছন্দের কন্টেইনার; না পেলে কাছাকাছি ফরম্যাট নেওয়া হবে',
+              ),
               value: state.preferredFormat,
               onTap: () => _pickOne(
                 context,
@@ -278,7 +325,10 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               icon: Icons.tune_rounded,
               iconBg: const Color(0xFF14532D),
               title: state.tr('Preferred video codec', 'পছন্দের ভিডিও কোডেক'),
-              subtitle: state.tr('Selects matching source stream when available', 'পাওয়া গেলে মিলিয়ে স্ট্রিম বাছাই করবে'),
+              subtitle: state.tr(
+                'Selects matching source stream when available',
+                'পাওয়া গেলে মিলিয়ে স্ট্রিম বাছাই করবে',
+              ),
               value: state.preferredCodec,
               onTap: () => _pickOne(
                 context,
@@ -292,8 +342,14 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
             _switchRow(
               icon: Icons.download_rounded,
               iconBg: const Color(0xFF4A1626),
-              title: state.tr('Auto-select preferred format', 'পছন্দের ফরম্যাট অটো-সিলেক্ট'),
-              subtitle: state.tr('Pre-selects your saved format in the download sheet', 'ডাউনলোড শিটে আপনার সেভ করা ফরম্যাট আগে থেকে বাছাই করবে'),
+              title: state.tr(
+                'Auto-select preferred format',
+                'পছন্দের ফরম্যাট অটো-সিলেক্ট',
+              ),
+              subtitle: state.tr(
+                'Pre-selects your saved format in the download sheet',
+                'ডাউনলোড শিটে আপনার সেভ করা ফরম্যাট আগে থেকে বাছাই করবে',
+              ),
               value: state.autoSelectFormat,
               onChanged: (v) => state.updateDownloadSettings(autoSelect: v),
             ),
@@ -305,8 +361,14 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               iconBg: const Color(0xFF4A2E10),
               title: state.tr('Download path', 'ডাউনলোড পাথ'),
               subtitle: _allFilesGranted
-                  ? state.tr('Public Download/RJ Vibe folder', 'পাবলিক Download/RJ Vibe ফোল্ডার')
-                  : state.tr('Tap to allow the public Download folder', 'পাবলিক Download ফোল্ডারের অনুমতি দিতে ট্যাপ করুন'),
+                  ? state.tr(
+                      'Public Download/RJ Vibe folder',
+                      'পাবলিক Download/RJ Vibe ফোল্ডার',
+                    )
+                  : state.tr(
+                      'Tap to allow the public Download folder',
+                      'পাবলিক Download ফোল্ডারের অনুমতি দিতে ট্যাপ করুন',
+                    ),
               value: _allFilesGranted
                   ? state.tr('Granted', 'অনুমতি আছে')
                   : state.tr('Internal', 'ইন্টারনাল'),
@@ -327,7 +389,10 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               icon: Icons.speed_outlined,
               iconBg: const Color(0xFF14342E),
               title: state.tr('Max download tasks', 'সর্বোচ্চ ডাউনলোড টাস্ক'),
-              subtitle: state.tr('Downloads running at the same time', 'একসাথে চলমান ডাউনলোডের সংখ্যা'),
+              subtitle: state.tr(
+                'Downloads running at the same time',
+                'একসাথে চলমান ডাউনলোডের সংখ্যা',
+              ),
               value: '${state.maxConcurrentDownloads}',
               onTap: () => _pickOne(
                 context,
@@ -335,27 +400,38 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
                 state.tr('Max download tasks', 'সর্বোচ্চ ডাউনলোড টাস্ক'),
                 taskOptions,
                 '${state.maxConcurrentDownloads}',
-                (v) => state.updateDownloadSettings(maxTasks: int.tryParse(v) ?? 3),
+                (v) => state.updateDownloadSettings(
+                  maxTasks: int.tryParse(v) ?? 3,
+                ),
               ),
             ),
             _valueRow(
               icon: Icons.speed_outlined,
               iconBg: const Color(0xFF4A2E10),
               title: state.tr('Download speed limit', 'ডাউনলোড স্পিড লিমিট'),
-              subtitle: state.tr('Applies to YouTube & stream downloads', 'YouTube ও স্ট্রিম ডাউনলোডে প্রযোজ্য'),
+              subtitle: state.tr(
+                'Applies to YouTube & stream downloads',
+                'YouTube ও স্ট্রিম ডাউনলোডে প্রযোজ্য',
+              ),
               value: state.downloadSpeedLimitBps == 0
                   ? state.tr('Unlimited', 'আনলিমিটেড')
                   : state.downloadSpeedLimitBps < 1048576
-                      ? '${(state.downloadSpeedLimitBps / 1024).round()} KB/s'
-                      : '${(state.downloadSpeedLimitBps / 1048576).toStringAsFixed(state.downloadSpeedLimitBps % 1048576 == 0 ? 0 : 1)} MB/s',
+                  ? '${(state.downloadSpeedLimitBps / 1024).round()} KB/s'
+                  : '${(state.downloadSpeedLimitBps / 1048576).toStringAsFixed(state.downloadSpeedLimitBps % 1048576 == 0 ? 0 : 1)} MB/s',
               onTap: () {
-                const labels = ['Unlimited', '512 KB/s', '1 MB/s', '2 MB/s', '5 MB/s'];
+                const labels = [
+                  'Unlimited',
+                  '512 KB/s',
+                  '1 MB/s',
+                  '2 MB/s',
+                  '5 MB/s',
+                ];
                 const values = [0, 524288, 1048576, 2097152, 5242880];
                 final currentLabel = state.downloadSpeedLimitBps == 0
                     ? 'Unlimited'
                     : state.downloadSpeedLimitBps < 1048576
-                        ? '512 KB/s'
-                        : '${(state.downloadSpeedLimitBps / 1048576).round()} MB/s';
+                    ? '512 KB/s'
+                    : '${(state.downloadSpeedLimitBps / 1048576).round()} MB/s';
                 _pickOne(
                   context,
                   state,
@@ -371,13 +447,24 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
             _switchRow(
               icon: Icons.signal_cellular_alt,
               iconBg: const Color(0xFF4A1626),
-              title: state.tr('Download via mobile data', 'মোবাইল ডেটা দিয়ে ডাউনলোড'),
-              subtitle: state.tr('Media will be downloaded using cellular data', 'সেলুলার ডেটা ব্যবহার করে ডাউনলোড হবে'),
+              title: state.tr(
+                'Download via mobile data',
+                'মোবাইল ডেটা দিয়ে ডাউনলোড',
+              ),
+              subtitle: state.tr(
+                'Media will be downloaded using cellular data',
+                'সেলুলার ডেটা ব্যবহার করে ডাউনলোড হবে',
+              ),
               value: state.downloadViaMobileData,
               onChanged: (v) => state.updateDownloadSettings(mobileData: v),
             ),
           ]),
-          _sectionHeader(state.tr('EXTRACTOR SERVER (OPTIONAL)', 'এক্সট্রাক্টর সার্ভার (ঐচ্ছিক)')),
+          _sectionHeader(
+            state.tr(
+              'EXTRACTOR SERVER (OPTIONAL)',
+              'এক্সট্রাক্টর সার্ভার (ঐচ্ছিক)',
+            ),
+          ),
           Text(
             state.tr(
               'If you host the RJ Vibe Node/Express backend (with yt-dlp), enter its URL here to download YouTube/TikTok links through it.',
@@ -392,17 +479,28 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               hintText: 'https://your-rjvibe-server.example.com',
               filled: true,
               fillColor: const Color(0xFF1F1F24),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
           const SizedBox(height: 10),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+            ),
             onPressed: () {
               state.updateDownloadSettings(serverUrl: _serverCtrl.text);
-              showAppSnackBar(context, state.tr('Server URL saved', 'সার্ভার URL সেভ হয়েছে'));
+              showAppSnackBar(
+                context,
+                state.tr('Server URL saved', 'সার্ভার URL সেভ হয়েছে'),
+              );
             },
-            child: Text(state.tr('Save Server URL', 'সার্ভার URL সেভ করুন'), style: const TextStyle(color: Colors.white)),
+            child: Text(
+              state.tr('Save Server URL', 'সার্ভার URL সেভ করুন'),
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -434,7 +532,12 @@ class PlayerSettingsScreen extends StatelessWidget {
           SwitchListTile(
             value: state.keepScreenOn,
             onChanged: (v) => state.updatePlayerSettings(keepAwake: v),
-            title: Text(state.tr('Keep screen on while playing', 'চালানোর সময় স্ক্রিন জাগিয়ে রাখুন')),
+            title: Text(
+              state.tr(
+                'Keep screen on while playing',
+                'চালানোর সময় স্ক্রিন জাগিয়ে রাখুন',
+              ),
+            ),
             activeColor: const Color(0xFFEF4444),
           ),
           SwitchListTile(
@@ -458,9 +561,13 @@ class PlayerSettingsScreen extends StatelessWidget {
           ListTile(
             title: Text(state.tr('Skip Interval', 'স্কিপ সময়')),
             trailing: DropdownButton<int>(
-              value: intervals.contains(state.skipIntervalSec) ? state.skipIntervalSec : 10,
+              value: intervals.contains(state.skipIntervalSec)
+                  ? state.skipIntervalSec
+                  : 10,
               dropdownColor: const Color(0xFF1F1F24),
-              items: intervals.map((s) => DropdownMenuItem(value: s, child: Text('${s}s'))).toList(),
+              items: intervals
+                  .map((s) => DropdownMenuItem(value: s, child: Text('${s}s')))
+                  .toList(),
               onChanged: (v) {
                 if (v != null) state.updatePlayerSettings(skipSec: v);
               },
@@ -494,7 +601,9 @@ class NotificationsScreen extends StatelessWidget {
           SwitchListTile(
             value: state.notifyComplete,
             onChanged: (v) => state.updateNotifications(complete: v),
-            title: Text(state.tr('Download Completed', 'ডাউনলোড সম্পন্ন অ্যালার্ট')),
+            title: Text(
+              state.tr('Download Completed', 'ডাউনলোড সম্পন্ন অ্যালার্ট'),
+            ),
             activeColor: const Color(0xFFEF4444),
           ),
         ],
@@ -512,7 +621,9 @@ class AdBlockDnsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF131317),
-        title: Text(state.tr('AdBlock & Privacy DNS', 'অ্যাডব্লক ও প্রাইভেসি DNS')),
+        title: Text(
+          state.tr('AdBlock & Privacy DNS', 'অ্যাডব্লক ও প্রাইভেসি DNS'),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -526,7 +637,13 @@ class AdBlockDnsScreen extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.shield, color: state.isAdBlockEnabled ? Colors.greenAccent : Colors.grey, size: 30),
+                Icon(
+                  Icons.shield,
+                  color: state.isAdBlockEnabled
+                      ? Colors.greenAccent
+                      : Colors.grey,
+                  size: 30,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -534,13 +651,22 @@ class AdBlockDnsScreen extends StatelessWidget {
                     children: [
                       Text(
                         state.isAdBlockEnabled
-                            ? state.tr('Browser Ad & Tracker Shield Active', 'ব্রাউজার অ্যাডব্লক শিল্ড চালু')
-                            : state.tr('AdBlock Shield Disabled', 'অ্যাডব্লক শিল্ড বন্ধ'),
+                            ? state.tr(
+                                'Browser Ad & Tracker Shield Active',
+                                'ব্রাউজার অ্যাডব্লক শিল্ড চালু',
+                              )
+                            : state.tr(
+                                'AdBlock Shield Disabled',
+                                'অ্যাডব্লক শিল্ড বন্ধ',
+                              ),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       Text(
                         '${state.adsBlockedCount} ${state.tr('requests blocked in browser', 'টি রিকোয়েস্ট ব্লক হয়েছে')}',
-                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -556,11 +682,19 @@ class AdBlockDnsScreen extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 leading: Icon(
-                  selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
                   color: selected ? const Color(0xFFEF4444) : Colors.grey,
                 ),
-                title: Text(dns.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('${dns.endpoint} • ${dns.description}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                title: Text(
+                  dns.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  '${dns.endpoint} • ${dns.description}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
                 onTap: () => state.setDnsProfile(dns.id),
               ),
             );
@@ -586,13 +720,20 @@ class _SiteDirectoryScreenState extends State<SiteDirectoryScreen> {
     final state = AppStateScope.of(context);
     final q = _query.trim().toLowerCase();
     final filtered = siteDirectoryPortals.where((p) {
-      return q.isEmpty || p.name.toLowerCase().contains(q) || p.description.toLowerCase().contains(q);
+      return q.isEmpty ||
+          p.name.toLowerCase().contains(q) ||
+          p.description.toLowerCase().contains(q);
     }).toList();
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF131317),
-        title: Text(state.tr('Site Directory (100 Portals)', 'সাইট ডিরেক্টরি (১০০ পোর্টাল)')),
+        title: Text(
+          state.tr(
+            'Site Directory (100 Portals)',
+            'সাইট ডিরেক্টরি (১০০ পোর্টাল)',
+          ),
+        ),
       ),
       body: Column(
         children: [
@@ -601,11 +742,17 @@ class _SiteDirectoryScreenState extends State<SiteDirectoryScreen> {
             child: TextField(
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
-                hintText: state.tr('Search 100 portals...', '১০০টি সাইটের মধ্যে খুঁজুন...'),
+                hintText: state.tr(
+                  'Search 100 portals...',
+                  '১০০টি সাইটের মধ্যে খুঁজুন...',
+                ),
                 prefixIcon: const Icon(Icons.search, color: Color(0xFFEF4444)),
                 filled: true,
                 fillColor: const Color(0xFF1F1F24),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
@@ -624,7 +771,10 @@ class _SiteDirectoryScreenState extends State<SiteDirectoryScreen> {
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
-                    Navigator.popUntil(context, (r) => r.settings.name == '/main' || r.isFirst);
+                    Navigator.popUntil(
+                      context,
+                      (r) => r.settings.name == '/main' || r.isFirst,
+                    );
                     state.openInAppBrowser(portal.url);
                   },
                   child: Container(
@@ -643,15 +793,42 @@ class _SiteDirectoryScreenState extends State<SiteDirectoryScreen> {
                             CircleAvatar(
                               radius: 13,
                               backgroundColor: const Color(0xFFEF4444),
-                              child: Text('${portal.number}', style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
+                              child: Text(
+                                '${portal.number}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
-                            const Icon(Icons.open_in_browser, size: 16, color: Colors.white54),
+                            const Icon(
+                              Icons.open_in_browser,
+                              size: 16,
+                              color: Colors.white54,
+                            ),
                           ],
                         ),
                         const Spacer(),
-                        Text(portal.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        Text(
+                          portal.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 3),
-                        Text(portal.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                        Text(
+                          portal.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: Colors.grey,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -669,14 +846,22 @@ class AIModelsDirectoryScreen extends StatefulWidget {
   const AIModelsDirectoryScreen({super.key});
 
   @override
-  State<AIModelsDirectoryScreen> createState() => _AIModelsDirectoryScreenState();
+  State<AIModelsDirectoryScreen> createState() =>
+      _AIModelsDirectoryScreenState();
 }
 
 class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
   String _category = 'All';
   String _query = '';
 
-  static const _categories = ['All', 'LLM', 'Coding', 'Image & Video', 'Audio & Voice', 'Open Source'];
+  static const _categories = [
+    'All',
+    'LLM',
+    'Coding',
+    'Image & Video',
+    'Audio & Voice',
+    'Open Source',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -684,7 +869,8 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
     final q = _query.trim().toLowerCase();
     final filtered = freeAiModels.where((m) {
       final catOk = _category == 'All' || m.category == _category;
-      final qOk = q.isEmpty ||
+      final qOk =
+          q.isEmpty ||
           m.name.toLowerCase().contains(q) ||
           m.provider.toLowerCase().contains(q) ||
           m.description.toLowerCase().contains(q);
@@ -694,7 +880,9 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF131317),
-        title: Text(state.tr('50 Free Viral AI Models', '৫০টি ফ্রি ভাইরাল AI মডেল')),
+        title: Text(
+          state.tr('50 Free Viral AI Models', '৫০টি ফ্রি ভাইরাল AI মডেল'),
+        ),
       ),
       body: Column(
         children: [
@@ -703,11 +891,17 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
             child: TextField(
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
-                hintText: state.tr('Search AI & GitHub models...', 'AI ও GitHub মডেল খুঁজুন...'),
+                hintText: state.tr(
+                  'Search AI & GitHub models...',
+                  'AI ও GitHub মডেল খুঁজুন...',
+                ),
                 prefixIcon: const Icon(Icons.search, color: Color(0xFFEF4444)),
                 filled: true,
                 fillColor: const Color(0xFF1F1F24),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
@@ -727,7 +921,10 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
                     selected: active,
                     selectedColor: const Color(0xFFEF4444),
                     backgroundColor: const Color(0xFF1F1F24),
-                    labelStyle: TextStyle(color: active ? Colors.white : Colors.white70, fontSize: 12),
+                    labelStyle: TextStyle(
+                      color: active ? Colors.white : Colors.white70,
+                      fontSize: 12,
+                    ),
                     onSelected: (_) => setState(() => _category = cat),
                   ),
                 );
@@ -746,31 +943,64 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: const Color(0xFFEF4444),
-                      child: Text('${m.id}', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: Text(
+                        '${m.id}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                     title: Row(
                       children: [
-                        Expanded(child: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold))),
+                        Expanded(
+                          child: Text(
+                            m.name,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(8)),
-                          child: Text(m.badge, style: const TextStyle(fontSize: 10, color: Color(0xFFEF4444))),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black38,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            m.badge,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Color(0xFFEF4444),
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                    subtitle: Text('${m.provider} • ${m.description}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    subtitle: Text(
+                      '${m.provider} • ${m.description}',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
                     trailing: IconButton(
                       tooltip: 'Open externally',
                       icon: const Icon(Icons.open_in_new, size: 18),
                       onPressed: () async {
                         final uri = Uri.parse(m.url);
                         if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          await launchUrl(
+                            uri,
+                            mode: LaunchMode.externalApplication,
+                          );
                         }
                       },
                     ),
                     onTap: () {
-                      Navigator.popUntil(context, (r) => r.settings.name == '/main' || r.isFirst);
+                      Navigator.popUntil(
+                        context,
+                        (r) => r.settings.name == '/main' || r.isFirst,
+                      );
                       state.openInAppBrowser(m.url);
                     },
                   ),
@@ -806,7 +1036,9 @@ class TrashScreen extends StatelessWidget {
                   context: context,
                   builder: (ctx) => AlertDialog(
                     backgroundColor: const Color(0xFF1F1F24),
-                    title: Text(state.tr('Empty Trash?', 'ট্র্যাশ খালি করবেন?')),
+                    title: Text(
+                      state.tr('Empty Trash?', 'ট্র্যাশ খালি করবেন?'),
+                    ),
                     content: Text(
                       state.tr(
                         'Every file in the Trash will be deleted from this phone.',
@@ -832,7 +1064,10 @@ class TrashScreen extends StatelessWidget {
                 if (confirmed == true) {
                   await state.emptyTrash();
                   if (context.mounted) {
-                    showAppSnackBar(context, state.tr('Trash emptied.', 'ট্র্যাশ খালি হয়েছে।'));
+                    showAppSnackBar(
+                      context,
+                      state.tr('Trash emptied.', 'ট্র্যাশ খালি হয়েছে।'),
+                    );
                   }
                 }
               },
@@ -850,11 +1085,18 @@ class TrashScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.delete_outline, size: 52, color: Colors.grey),
+                    const Icon(
+                      Icons.delete_outline,
+                      size: 52,
+                      color: Colors.grey,
+                    ),
                     const SizedBox(height: 10),
                     Text(
                       state.tr('Trash is empty', 'ট্র্যাশ খালি'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -896,7 +1138,10 @@ class TrashScreen extends StatelessWidget {
                       task.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     subtitle: Text(
                       '${task.quality} • ${formatBytes(task.totalBytes)} • ${task.createdAt}',
@@ -907,21 +1152,39 @@ class TrashScreen extends StatelessWidget {
                       children: [
                         IconButton(
                           tooltip: state.tr('Restore', 'ফিরিয়ে আনুন'),
-                          icon: const Icon(Icons.restore, color: Color(0xFF10B981)),
+                          icon: const Icon(
+                            Icons.restore,
+                            color: Color(0xFF10B981),
+                          ),
                           onPressed: () async {
                             await state.restoreDownload(task.id);
                             if (context.mounted) {
-                              showAppSnackBar(context, state.tr('Restored to Downloads.', 'ডাউনলোডে ফিরিয়ে আনা হয়েছে।'));
+                              showAppSnackBar(
+                                context,
+                                state.tr(
+                                  'Restored to Downloads.',
+                                  'ডাউনলোডে ফিরিয়ে আনা হয়েছে।',
+                                ),
+                              );
                             }
                           },
                         ),
                         IconButton(
                           tooltip: state.tr('Delete forever', 'চিরতরে মুছুন'),
-                          icon: const Icon(Icons.delete_forever, color: Color(0xFFEF4444)),
+                          icon: const Icon(
+                            Icons.delete_forever,
+                            color: Color(0xFFEF4444),
+                          ),
                           onPressed: () async {
                             await state.deleteFromTrash(task.id);
                             if (context.mounted) {
-                              showAppSnackBar(context, state.tr('File deleted forever.', 'ফাইলটি চিরতরে মুছে গেছে।'));
+                              showAppSnackBar(
+                                context,
+                                state.tr(
+                                  'File deleted forever.',
+                                  'ফাইলটি চিরতরে মুছে গেছে।',
+                                ),
+                              );
                             }
                           },
                         ),
@@ -961,14 +1224,20 @@ class HowToDownloadScreen extends StatelessWidget {
         ),
       ],
       [
-        state.tr('Pick a quality and tap Download', 'কোয়ালিটি বেছে Download চাপুন'),
+        state.tr(
+          'Pick a quality and tap Download',
+          'কোয়ালিটি বেছে Download চাপুন',
+        ),
         state.tr(
           'YouTube shows every available video and audio format with real file sizes. Other sites download the best stream found.',
           'YouTube-এ সব ভিডিও ও অডিও ফরম্যাট আসল ফাইল সাইজসহ দেখাবে। অন্য সাইটে পাওয়া সেরা স্ট্রিম ডাউনলোড হবে।',
         ),
       ],
       [
-        state.tr('Watch offline from Downloads', 'Downloads থেকে অফলাইনে দেখুন'),
+        state.tr(
+          'Watch offline from Downloads',
+          'Downloads থেকে অফলাইনে দেখুন',
+        ),
         state.tr(
           'Finished files play inside RJ Vibe. Tap "Open with…" to use MX Player or your gallery app.',
           'ডাউনলোড শেষ হলে RJ Vibe-এ চালাতে পারবেন। MX Player বা গ্যালারিতে খুলতে "অন্য অ্যাপে খুলুন" চাপুন।',
@@ -990,13 +1259,19 @@ class HowToDownloadScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF3B1D5E), Color(0xFF1F1F24)]),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF3B1D5E), Color(0xFF1F1F24)],
+              ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white10),
             ),
             child: Row(
               children: [
-                const Icon(Icons.download_for_offline, color: Color(0xFFC084FC), size: 30),
+                const Icon(
+                  Icons.download_for_offline,
+                  color: Color(0xFFC084FC),
+                  size: 30,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -1004,7 +1279,10 @@ class HowToDownloadScreen extends StatelessWidget {
                       'Everything downloads on this phone — no server, no extra app.',
                       'সবকিছু এই ফোনেই ডাউনলোড হয় — কোনো সার্ভার বা আলাদা অ্যাপ লাগে না।',
                     ),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -1028,7 +1306,10 @@ class HowToDownloadScreen extends StatelessWidget {
                     backgroundColor: const Color(0xFFEF4444),
                     child: Text(
                       '${i + 1}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1036,9 +1317,22 @@ class HowToDownloadScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(steps[i][0], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        Text(
+                          steps[i][0],
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text(steps[i][1], style: const TextStyle(fontSize: 12, color: Colors.grey, height: 1.4)),
+                        Text(
+                          steps[i][1],
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                            height: 1.4,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1054,29 +1348,35 @@ class HowToDownloadScreen extends StatelessWidget {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: const [
-              'YouTube',
-              'Facebook',
-              'TikTok',
-              'Instagram',
-              'Dailymotion',
-              'Vimeo',
-              'Archive.org',
-              'Twitter / X',
-              '.mp4 links',
-              'HLS (.m3u8)',
-            ]
-                .map((name) => Chip(
-                      label: Text(name, style: const TextStyle(fontSize: 11)),
-                      backgroundColor: const Color(0xFF1F1F24),
-                      side: const BorderSide(color: Colors.white12),
-                    ))
-                .toList(),
+            children:
+                const [
+                      'YouTube',
+                      'Facebook',
+                      'TikTok',
+                      'Instagram',
+                      'Dailymotion',
+                      'Vimeo',
+                      'Archive.org',
+                      'Twitter / X',
+                      '.mp4 links',
+                      'HLS (.m3u8)',
+                    ]
+                    .map(
+                      (name) => Chip(
+                        label: Text(name, style: const TextStyle(fontSize: 11)),
+                        backgroundColor: const Color(0xFF1F1F24),
+                        side: const BorderSide(color: Colors.white12),
+                      ),
+                    )
+                    .toList(),
           ),
           const SizedBox(height: 18),
           OutlinedButton.icon(
             onPressed: () {
-              Navigator.popUntil(context, (r) => r.settings.name == '/main' || r.isFirst);
+              Navigator.popUntil(
+                context,
+                (r) => r.settings.name == '/main' || r.isFirst,
+              );
               state.setTab(1);
             },
             icon: const Icon(Icons.download_rounded, color: Color(0xFFEF4444)),

@@ -86,8 +86,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     }
     _setupPlayer();
     if (!_args!.isLocalFile) {
-      unawaited(_loadDetails(_state!));
+      _scheduleDetails(_state!);
     }
+  }
+
+  /// Details are loaded a moment after the player starts so the extra
+  /// request never competes with video startup.
+  void _scheduleDetails(AppState state) {
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted && _info == null) unawaited(_loadDetails(state));
+    });
   }
 
   Future<void> _setupPlayer() async {
@@ -108,7 +116,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       _speed = state.defaultSpeed;
       // Professional playback: native player with the real HLS stream —
       // no YouTube chrome, no "Open App" button, no embed errors (152).
-      resolvedUrl = await state.youtubeHlsUrl(args.url);
+      resolvedUrl = await state.resolveYoutubePlayback(args.url);
       if (resolvedUrl != null) {
         _isYouTubeNative = true;
         if (state.autoCaptions) {
@@ -124,7 +132,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       }
     }
 
-    if (!args.isLocalFile && !isDirectMediaUrl(args.url) && !args.url.startsWith('/')) {
+    if (!args.isLocalFile &&
+        !isDirectMediaUrl(args.url) &&
+        !args.url.startsWith('/')) {
       _isWebMode = true;
       _speed = state.defaultSpeed;
       _webController = _buildWebController(args.url);
@@ -165,8 +175,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       _videoController!.setLooping(state.loopPlayback);
       await _videoController!.setPlaybackSpeed(_speed);
 
-      final resumeAt = state.autoResume ? state.playbackPositionFor(args.url) : null;
-      if (resumeAt != null && resumeAt < _videoController!.value.duration.inMilliseconds) {
+      final resumeAt = state.autoResume
+          ? state.playbackPositionFor(args.url)
+          : null;
+      if (resumeAt != null &&
+          resumeAt < _videoController!.value.duration.inMilliseconds) {
         await _videoController!.seekTo(Duration(milliseconds: resumeAt));
         _lastSavedMs = resumeAt;
       }
@@ -193,13 +206,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   String _refererFor(String url) {
     final host = Uri.tryParse(url)?.host ?? '';
-    if (host.contains('youtube') || host.contains('googlevideo')) return 'https://www.youtube.com/';
+    if (host.contains('youtube') || host.contains('googlevideo'))
+      return 'https://www.youtube.com/';
     return 'https://$host/';
   }
 
   String _youTubeEmbedUrl(String id, AppState state) {
     final cc = state.autoCaptions ? '1' : '0';
-    final lang = state.captionLang.isEmpty ? '' : '&cc_lang_pref=${state.captionLang}';
+    final lang = state.captionLang.isEmpty
+        ? ''
+        : '&cc_lang_pref=${state.captionLang}';
     return 'https://www.youtube-nocookie.com/embed/$id'
         '?autoplay=1&playsinline=1&rel=0&fs=1&modestbranding=1'
         '&hl=en&gl=${state.regionCode}&cc_load_policy=$cc$lang';
@@ -294,13 +310,15 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           'url': url,
           'title': args.title,
           'isLocal': args.isLocalFile,
-          'pos': _videoController?.value.position.inMilliseconds ?? _lastSavedMs,
+          'pos':
+              _videoController?.value.position.inMilliseconds ?? _lastSavedMs,
         }),
       );
     } catch (_) {}
     bool granted = false;
     try {
-      granted = await SystemAlertWindow.requestPermissions(
+      granted =
+          await SystemAlertWindow.requestPermissions(
             prefMode: SystemWindowPrefMode.OVERLAY,
           ) ??
           false;
@@ -359,7 +377,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     if (args == null) return;
     var pipOk = false;
     try {
-      final ok = await const MethodChannel('rjvibe/pip').invokeMethod<bool>('enterPip');
+      final ok = await const MethodChannel('rjvibe/pip')
+          .invokeMethod<bool>('enterPip');
       pipOk = ok ?? false;
     } catch (_) {
       pipOk = false;
@@ -416,11 +435,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   void _openFullscreen() {
     final vc = _videoController;
     if (vc == null) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => _FullscreenVideo(controller: vc),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => _FullscreenVideo(controller: vc)));
   }
 
   @override
@@ -432,14 +449,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: const Text('RJ Vibe Player', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          'RJ Vibe Player',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         actions: [
           if (!_isWebMode && _videoController != null)
             TextButton(
               onPressed: _cycleSpeed,
               child: Text(
                 '${_speed}x',
-                style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Color(0xFFEF4444),
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           IconButton(
@@ -458,7 +481,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       body: ListView(
         children: [
           _buildViewport(state),
-          if (!_isWebMode && _videoController != null && _videoController!.value.isInitialized) ...[
+          if (!_isWebMode &&
+              _videoController != null &&
+              _videoController!.value.isInitialized) ...[
             _buildNativeControls(state),
             if (_videoController!.value.duration.inSeconds > 0)
               Padding(
@@ -481,7 +506,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               children: [
                 Text(
                   args.title,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, height: 1.3),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    height: 1.3,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -491,7 +520,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                         _metaLine(state, args),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                     if (_info != null && !args.isLocalFile)
@@ -511,7 +543,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               ],
             ),
           ),
-          if (_info != null && _info!.uploader.isNotEmpty) _buildChannelRow(state),
+          if (_info != null && _info!.uploader.isNotEmpty)
+            _buildChannelRow(state),
           _buildActionRow(state, saved, args),
           if (!args.isLocalFile) _buildCommentsCard(state),
           if (_related.isNotEmpty) ...[
@@ -519,7 +552,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
               child: Text(
                 state.tr('Up next', 'পরবর্তী'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             ..._related.map((r) => _buildRelatedTile(state, r)),
@@ -533,7 +569,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   Future<void> _loadDetails(AppState state) async {
     final args = _args;
     if (args == null) return;
-    final info = await state.fetchRemoteInfo(args.url);
+    final info = await state.fetchVideoInfo(args.url);
     if (!mounted) return;
     setState(() => _info = info);
     unawaited(_loadRelated(state));
@@ -542,18 +578,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   Future<void> _loadRelated(AppState state) async {
     final args = _args;
     if (args == null) return;
-    final query = (_info?.uploader.isNotEmpty == true)
-        ? _info!.uploader
-        : args.title.split(' ').take(5).join(' ');
-    if (query.trim().isEmpty) return;
     try {
-      final results = await state.searchYoutubeVideos(query).timeout(
-            const Duration(seconds: 12),
-          );
+      // YouTube's own related list: one request, no separate search.
+      final results = await state
+          .relatedVideos(args.url)
+          .timeout(const Duration(seconds: 8));
       if (!mounted) return;
       setState(() {
         _related = results
-            .where((r) => r.url != args.url && r.id != extractYouTubeId(args.url))
+            .where(
+              (r) => r.url != args.url && r.id != extractYouTubeId(args.url),
+            )
             .take(8)
             .toList();
       });
@@ -617,7 +652,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   info.uploader,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 if (info.followerCount > 0)
                   Text(
@@ -629,7 +667,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           ),
           _likeChip(
             icon: _liked ? Icons.thumb_up : Icons.thumb_up_outlined,
-            label: likeCount > 0 ? formatCount(likeCount) : state.tr('Like', 'লাইক'),
+            label: likeCount > 0
+                ? formatCount(likeCount)
+                : state.tr('Like', 'লাইক'),
             active: _liked,
             onTap: () => setState(() {
               _liked = !_liked;
@@ -660,7 +700,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? 10 : 12, vertical: 7),
+        padding: EdgeInsets.symmetric(
+          horizontal: label.isEmpty ? 10 : 12,
+          vertical: 7,
+        ),
         decoration: BoxDecoration(
           color: const Color(0xFF1F1F24),
           borderRadius: BorderRadius.circular(20),
@@ -753,14 +796,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     try {
       await const MethodChannel('rjvibe/share').invokeMethod<String>(
         'shareText',
-        {
-          'title': args.title,
-          'url': args.url,
-        },
+        {'title': args.title, 'url': args.url},
       );
     } catch (_) {
       if (!mounted) return;
-      showAppSnackBar(context, _state!.tr('Could not open the share sheet.', 'শেয়ার শিট খোলা যায়নি।'), isError: true);
+      showAppSnackBar(
+        context,
+        _state!.tr(
+          'Could not open the share sheet.',
+          'শেয়ার শিট খোলা যায়নি।',
+        ),
+        isError: true,
+      );
     }
   }
 
@@ -793,7 +840,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   '${formatCount(info.viewCount)} ${state.tr('views', 'ভিউ')}',
                 if (info.likeCount > 0)
                   '${formatCount(info.likeCount)} ${state.tr('likes', 'লাইক')}',
-                if (info.uploadDate.isNotEmpty) relativeFromYmd(info.uploadDate),
+                if (info.uploadDate.isNotEmpty)
+                  relativeFromYmd(info.uploadDate),
               ].join(' • '),
               style: const TextStyle(color: Colors.grey, fontSize: 12),
             ),
@@ -828,19 +876,28 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               children: [
                 Text(
                   state.tr('Comments', 'কমেন্ট'),
-                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 if (count > 0) ...[
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF27272E),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       formatCount(count),
-                      style: const TextStyle(fontSize: 11, color: Colors.white70),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.white70,
+                      ),
                     ),
                   ),
                 ],
@@ -876,13 +933,19 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                           children: [
                             Text(
                               c.author,
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             Text(
                               c.text,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, color: Colors.white70),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.white70,
+                              ),
                             ),
                           ],
                         ),
@@ -895,12 +958,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 onTap: () => _loadComments(state),
                 child: Text(
                   state.tr('Load top comments', 'টপ কমেন্ট লোড করুন'),
-                  style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12),
+                  style: const TextStyle(
+                    color: Color(0xFFEF4444),
+                    fontSize: 12,
+                  ),
                 ),
               )
             else if (!_commentsLoading)
               Text(
-                state.tr('No comments available.', 'কোনো কমেন্ট পাওয়া যায়নি।'),
+                state.tr(
+                  'No comments available.',
+                  'কোনো কমেন্ট পাওয়া যায়নি।',
+                ),
                 style: const TextStyle(color: Colors.grey, fontSize: 12),
               ),
           ],
@@ -937,14 +1006,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                       fit: BoxFit.cover,
                       cacheWidth: 320,
                       filterQuality: FilterQuality.low,
-                      errorBuilder: (c, e, st) => Container(color: const Color(0xFF27272E)),
+                      errorBuilder: (c, e, st) =>
+                          Container(color: const Color(0xFF27272E)),
                     ),
                     if (r.durationSec > 0)
                       Positioned(
                         right: 4,
                         bottom: 4,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.8),
                             borderRadius: BorderRadius.circular(4),
@@ -968,7 +1041,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     r.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.25),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -985,7 +1062,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             ),
             IconButton(
               tooltip: state.tr('Download', 'ডাউনলোড'),
-              icon: const Icon(Icons.download_outlined, size: 19, color: Colors.white70),
+              icon: const Icon(
+                Icons.download_outlined,
+                size: 19,
+                color: Colors.white70,
+              ),
               onPressed: () => showDownloadOptionsSheet(
                 context,
                 title: r.title,
@@ -1030,7 +1111,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         aspectRatio: 16 / 9,
         child: Container(
           color: Colors.black,
-          child: const Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
+          child: const Center(
+            child: CircularProgressIndicator(color: Color(0xFFEF4444)),
+          ),
         ),
       );
     }
@@ -1045,10 +1128,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 40),
+                const Icon(
+                  Icons.error_outline,
+                  color: Color(0xFFEF4444),
+                  size: 40,
+                ),
                 const SizedBox(height: 8),
                 Text(
-                  state.tr('This video could not be played directly.', 'এই ভিডিওটি সরাসরি চালানো যাচ্ছে না।'),
+                  state.tr(
+                    'This video could not be played directly.',
+                    'এই ভিডিওটি সরাসরি চালানো যাচ্ছে না।',
+                  ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
@@ -1057,7 +1147,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   spacing: 8,
                   children: [
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFEF4444),
+                      ),
                       onPressed: () {
                         setState(() {
                           _errorText = null;
@@ -1069,7 +1161,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     ),
                     OutlinedButton(
                       onPressed: () => _openExternal(_args!.url),
-                      child: Text(state.tr('Open in Browser', 'ব্রাউজারে খুলুন')),
+                      child: Text(
+                        state.tr('Open in Browser', 'ব্রাউজারে খুলুন'),
+                      ),
                     ),
                   ],
                 ),
@@ -1089,7 +1183,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             if (_webLoading)
               const ColoredBox(
                 color: Colors.black,
-                child: Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
+                child: Center(
+                  child: CircularProgressIndicator(color: Color(0xFFEF4444)),
+                ),
               ),
             if (_webError != null)
               Positioned.fill(
@@ -1101,18 +1197,29 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.public_off, color: Color(0xFFEF4444), size: 36),
+                          const Icon(
+                            Icons.public_off,
+                            color: Color(0xFFEF4444),
+                            size: 36,
+                          ),
                           const SizedBox(height: 8),
                           Text(
-                            state.tr('The site blocked the in-app player.', 'সাইটটি ইন-অ্যাপ প্লেয়ারে বাধা দিয়েছে।'),
+                            state.tr(
+                              'The site blocked the in-app player.',
+                              'সাইটটি ইন-অ্যাপ প্লেয়ারে বাধা দিয়েছে।',
+                            ),
                             textAlign: TextAlign.center,
                             style: const TextStyle(fontSize: 12),
                           ),
                           const SizedBox(height: 8),
                           ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFEF4444),
+                            ),
                             onPressed: () => _openExternal(_args!.url),
-                            child: Text(state.tr('Open in YouTube', 'ইউটিউবে খুলুন')),
+                            child: Text(
+                              state.tr('Open in YouTube', 'ইউটিউবে খুলুন'),
+                            ),
                           ),
                         ],
                       ),
@@ -1158,7 +1265,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           children: [
             Center(
               child: AspectRatio(
-                aspectRatio: vc.value.aspectRatio > 0 ? vc.value.aspectRatio : 16 / 9,
+                aspectRatio: vc.value.aspectRatio > 0
+                    ? vc.value.aspectRatio
+                    : 16 / 9,
                 child: VideoPlayer(vc),
               ),
             ),
@@ -1167,14 +1276,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 top: 12,
                 right: 12,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black54,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     '${state.holdSpeed}x ▶▶',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),
@@ -1184,7 +1299,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 right: 24,
                 bottom: 14,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(8),
@@ -1204,7 +1322,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               const CircleAvatar(
                 radius: 28,
                 backgroundColor: Color(0xCCEF4444),
-                child: Icon(Icons.play_arrow_rounded, size: 38, color: Colors.white),
+                child: Icon(
+                  Icons.play_arrow_rounded,
+                  size: 38,
+                  color: Colors.white,
+                ),
               ),
           ],
         ),
@@ -1220,7 +1342,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       child: Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
-          onPressed: () => _openExternal('https://www.youtube.com/watch?v=$ytId'),
+          onPressed: () =>
+              _openExternal('https://www.youtube.com/watch?v=$ytId'),
           icon: const Icon(Icons.smart_display_outlined, size: 18),
           label: Text(state.tr('Watch on YouTube', 'ইউটিউবে দেখুন')),
           style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
@@ -1250,7 +1373,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           ),
           Row(
             children: [
-              Text(formatDuration(pos.inSeconds), style: const TextStyle(fontSize: 12, color: Colors.white70)),
+              Text(
+                formatDuration(pos.inSeconds),
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.replay_10, color: Colors.white),
@@ -1258,7 +1384,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               ),
               IconButton(
                 icon: Icon(
-                  vc.value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                  vc.value.isPlaying
+                      ? Icons.pause_circle_filled
+                      : Icons.play_circle_filled,
                   color: const Color(0xFFEF4444),
                   size: 34,
                 ),
@@ -1272,8 +1400,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 IconButton(
                   tooltip: state.tr('Subtitles', 'সাবটাইটেল'),
                   icon: Icon(
-                    _showCaptions ? Icons.closed_caption : Icons.closed_caption_outlined,
-                    color: _showCaptions ? const Color(0xFFEF4444) : Colors.white,
+                    _showCaptions
+                        ? Icons.closed_caption
+                        : Icons.closed_caption_outlined,
+                    color: _showCaptions
+                        ? const Color(0xFFEF4444)
+                        : Colors.white,
                   ),
                   onPressed: () {
                     setState(() => _showCaptions = !_showCaptions);
@@ -1281,7 +1413,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   },
                 ),
               const Spacer(),
-              Text(formatDuration(dur.inSeconds), style: const TextStyle(fontSize: 12, color: Colors.white70)),
+              Text(
+                formatDuration(dur.inSeconds),
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
             ],
           ),
         ],
@@ -1289,16 +1424,30 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     );
   }
 
-  Widget _actionBtn(IconData icon, String label, VoidCallback onTap, {bool isPrimary = false}) {
+  Widget _actionBtn(
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    bool isPrimary = false,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: Column(
           children: [
-            Icon(icon, color: isPrimary ? const Color(0xFFEF4444) : Colors.white),
+            Icon(
+              icon,
+              color: isPrimary ? const Color(0xFFEF4444) : Colors.white,
+            ),
             const SizedBox(height: 4),
-            Text(label, style: TextStyle(fontSize: 12, color: isPrimary ? const Color(0xFFEF4444) : Colors.grey)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: isPrimary ? const Color(0xFFEF4444) : Colors.grey,
+              ),
+            ),
           ],
         ),
       ),
@@ -1365,7 +1514,11 @@ class _FullscreenVideoState extends State<_FullscreenVideo> {
               const CircleAvatar(
                 radius: 30,
                 backgroundColor: Color(0xCCEF4444),
-                child: Icon(Icons.play_arrow_rounded, size: 42, color: Colors.white),
+                child: Icon(
+                  Icons.play_arrow_rounded,
+                  size: 42,
+                  color: Colors.white,
+                ),
               ),
           ],
         ),

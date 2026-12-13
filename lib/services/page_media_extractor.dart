@@ -30,7 +30,7 @@ class PageMediaExtractor {
   /// Optional yt-dlp bridge (native Python engine): given a page URL and
   /// optional cookie header, returns the yt-dlp JSON info string.
   final Future<String?> Function(String url, String? cookieHeader)?
-      ytdlpExtract;
+  ytdlpExtract;
 
   static final RegExp _videoExt = RegExp(
     r'''(https?://[^\s"'<>\\]+?\.(?:mp4|m4v|webm|mov|m3u8|mpd|mp3|m4a)(?:\?[^\s"'<>\\]*)?)''',
@@ -81,7 +81,10 @@ class PageMediaExtractor {
   /// Returns the best candidate for [pageUrl], or null when nothing is found.
   /// [cookieHeader] (from the in-app browser session) lets extraction
   /// work on pages that need the visitor to be signed in.
-  Future<ExtractedMedia?> extract(String pageUrl, {String? cookieHeader}) async {
+  Future<ExtractedMedia?> extract(
+    String pageUrl, {
+    String? cookieHeader,
+  }) async {
     final uri = Uri.tryParse(pageUrl);
     if (uri == null || !uri.hasScheme) return null;
 
@@ -206,8 +209,7 @@ class PageMediaExtractor {
 
   Map<String, String> _headersWithCookie(String? cookieHeader) {
     return {
-      'User-Agent':
-          'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
       if (cookieHeader != null && cookieHeader.isNotEmpty)
         'Cookie': cookieHeader,
     };
@@ -245,7 +247,8 @@ class PageMediaExtractor {
       if (f is! Map) continue;
       final url = f['url']?.toString();
       if (url == null || url.isEmpty) continue;
-      final score = (((f['width'] as num?)?.toInt() ?? 0) * 100000) +
+      final score =
+          (((f['width'] as num?)?.toInt() ?? 0) * 100000) +
           ((f['bitrate'] as num?)?.toInt() ?? 0);
       if (score > bestScore) {
         bestScore = score;
@@ -395,9 +398,11 @@ class PageMediaExtractor {
     );
     final html = res.data ?? '';
     if (html.isEmpty) return null;
-    final cid = RegExp(r'"client_id"\s*:\s*"([^"]+)"').firstMatch(html)?.group(1) ??
+    final cid =
+        RegExp(r'"client_id"\s*:\s*"([^"]+)"').firstMatch(html)?.group(1) ??
         RegExp(r'clientId\s*:\s*"([^"]+)"').firstMatch(html)?.group(1);
-    final tid = RegExp(r'soundcloud:tracks:(\d+)').firstMatch(html)?.group(1) ??
+    final tid =
+        RegExp(r'soundcloud:tracks:(\d+)').firstMatch(html)?.group(1) ??
         RegExp(r'"track_id"\s*:\s*(\d+)').firstMatch(html)?.group(1);
     if (cid == null || tid == null) return null;
 
@@ -489,11 +494,7 @@ class PageMediaExtractor {
 
     if (bestMuxed != null) {
       final u = bestMuxed['url'].toString();
-      return ExtractedMedia(
-        url: u,
-        isHls: u.contains('.m3u8'),
-        title: title,
-      );
+      return ExtractedMedia(url: u, isHls: u.contains('.m3u8'), title: title);
     }
     if (bestVideo != null && bestAudio != null) {
       return ExtractedMedia(
@@ -597,5 +598,6 @@ class PageMediaExtractor {
   }
 
   /// Exposed for tests/debugging.
-  static String prettyJson(Object data) => const JsonEncoder.withIndent('  ').convert(data);
+  static String prettyJson(Object data) =>
+      const JsonEncoder.withIndent('  ').convert(data);
 }

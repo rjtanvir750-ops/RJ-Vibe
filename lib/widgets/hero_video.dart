@@ -32,8 +32,7 @@ class _HeroVideoState extends State<HeroVideo> {
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(widget.url ?? heroPreviewUrl),
       httpHeaders: const {
-        'User-Agent':
-            'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
       },
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
     );
@@ -99,7 +98,10 @@ class _HeroVideoState extends State<HeroVideo> {
                   top: 10,
                   left: 10,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xCCEF4444),
                       borderRadius: BorderRadius.circular(8),
@@ -107,11 +109,19 @@ class _HeroVideoState extends State<HeroVideo> {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.play_arrow_rounded, size: 12, color: Colors.white),
+                        Icon(
+                          Icons.play_arrow_rounded,
+                          size: 12,
+                          color: Colors.white,
+                        ),
                         SizedBox(width: 2),
                         Text(
                           'PREVIEW',
-                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.6),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.6,
+                          ),
                         ),
                       ],
                     ),
@@ -127,14 +137,20 @@ class _HeroVideoState extends State<HeroVideo> {
                       if (_failed)
                         Text(
                           'Preview unavailable — tap to open the player',
-                          style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.8)),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.white.withValues(alpha: 0.8),
+                          ),
                         )
                       else
                         const Text(
                           heroPreviewTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       const SizedBox(height: 4),
                       Row(
@@ -142,21 +158,37 @@ class _HeroVideoState extends State<HeroVideo> {
                           const CircleAvatar(
                             radius: 14,
                             backgroundColor: Color(0xFFEF4444),
-                            child: Icon(Icons.play_arrow_rounded, size: 18, color: Colors.white),
+                            child: Icon(
+                              Icons.play_arrow_rounded,
+                              size: 18,
+                              color: Colors.white,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             'Tap to watch',
-                            style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.75)),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white.withValues(alpha: 0.75),
+                            ),
                           ),
                           const Spacer(),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.black54,
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text('HD', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                            child: const Text(
+                              'HD',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ],
                       ),

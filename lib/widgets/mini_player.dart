@@ -46,8 +46,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
         : VideoPlayerController.networkUrl(
             Uri.parse(widget.url),
             httpHeaders: const {
-              'User-Agent':
-                  'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+              'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
             },
             videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
           );
@@ -127,26 +126,31 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         ? Container(
                             color: Colors.black,
                             child: const Center(
-                              child: Icon(Icons.error_outline, color: Colors.white38),
+                              child: Icon(
+                                Icons.error_outline,
+                                color: Colors.white38,
+                              ),
                             ),
                           )
                         : (c != null && c.value.isInitialized)
-                            ? VideoPlayer(c)
-                            : Container(
-                                color: Colors.black,
-                                child: const Center(
-                                  child: CircularProgressIndicator(
-                                    color: Color(0xFFEF4444),
-                                    strokeWidth: 2,
-                                  ),
-                                ),
+                        ? VideoPlayer(c)
+                        : Container(
+                            color: Colors.black,
+                            child: const Center(
+                              child: CircularProgressIndicator(
+                                color: Color(0xFFEF4444),
+                                strokeWidth: 2,
                               ),
+                            ),
+                          ),
                   ),
                   if (c != null && c.value.isInitialized)
                     Positioned.fill(
                       child: Center(
                         child: Icon(
-                          playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                          playing
+                              ? Icons.pause_circle_filled
+                              : Icons.play_circle_fill,
                           color: Colors.white70,
                           size: 36,
                         ),
@@ -156,8 +160,15 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     top: 2,
                     right: 2,
                     child: IconButton(
-                      tooltip: state.tr('Close mini player', 'মিনি প্লেয়ার বন্ধ করুন'),
-                      icon: const Icon(Icons.close, size: 16, color: Colors.white),
+                      tooltip: state.tr(
+                        'Close mini player',
+                        'মিনি প্লেয়ার বন্ধ করুন',
+                      ),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 16,
+                        color: Colors.white,
+                      ),
                       style: IconButton.styleFrom(
                         backgroundColor: Colors.black54,
                         padding: EdgeInsets.zero,
@@ -179,14 +190,27 @@ class _MiniPlayerState extends State<MiniPlayer> {
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   IconButton(
-                    tooltip: state.tr('Open full player', 'বড় প্লেয়ারে খুলুন'),
-                    icon: const Icon(Icons.open_in_full, size: 16, color: Color(0xFFEF4444)),
+                    tooltip: state.tr(
+                      'Open full player',
+                      'বড় প্লেয়ারে খুলুন',
+                    ),
+                    icon: const Icon(
+                      Icons.open_in_full,
+                      size: 16,
+                      color: Color(0xFFEF4444),
+                    ),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
                     onPressed: () => _expand(context),
                   ),
                 ],

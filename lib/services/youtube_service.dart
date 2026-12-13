@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+import '../models/app_models.dart';
 import '../utils/formatters.dart';
 
 enum YoutubeFormatKind { video, audio }
@@ -30,7 +31,8 @@ class YoutubeFormat {
     this.isHls = false,
   });
 
-  String get sizeText => bytes > 0 ? formatBytes(bytes) : 'Size calculates live';
+  String get sizeText =>
+      bytes > 0 ? formatBytes(bytes) : 'Size calculates live';
 }
 
 /// One video found by an in-app (Home page) search.
@@ -154,14 +156,21 @@ class YoutubeService {
   ///
   /// With [lowData] the smallest variant that is still watchable
   /// (360p–480p) is chosen, which starts much faster on slow networks.
-  Future<String?> bestHlsPlaylistUrl(String urlOrId, {bool lowData = false}) async {
+  Future<String?> bestHlsPlaylistUrl(
+    String urlOrId, {
+    bool lowData = false,
+  }) async {
     try {
       final manifest = await _client.videos.streams.getManifest(urlOrId);
       final hls = manifest.hls.whereType<HlsMuxedStreamInfo>().toList();
       if (hls.isNotEmpty) {
         if (lowData) {
-          final small = hls.where((s) => _heightOf(s.qualityLabel) <= 480).toList()
-            ..sort((a, b) => _heightOf(b.qualityLabel).compareTo(_heightOf(a.qualityLabel)));
+          final small =
+              hls.where((s) => _heightOf(s.qualityLabel) <= 480).toList()..sort(
+                (a, b) =>
+                    _heightOf(b.qualityLabel)
+                        .compareTo(_heightOf(a.qualityLabel)),
+              );
           if (small.isNotEmpty) return small.first.url.toString();
         }
         hls.sort((a, b) => b.videoResolution.compareTo(a.videoResolution));
@@ -207,6 +216,59 @@ class YoutubeService {
         .toList();
   }
 
+  /// Fast metadata for the player page: one watch-page request through
+  /// youtube_explode (no Python/yt-dlp startup, so playback is not slowed
+  /// down while details load).
+  Future<RemoteVideoInfo?> fetchVideoInfo(String urlOrId) async {
+    try {
+      final video = await _client.videos.get(urlOrId);
+      final uploaded = video.uploadDate;
+      return RemoteVideoInfo(
+        title: video.title,
+        viewCount: video.engagement.viewCount,
+        likeCount: video.engagement.likeCount ?? 0,
+        uploadDate: uploaded == null ? '' : _ymd(uploaded),
+        uploader: video.author,
+        thumbnail: video.thumbnails.highResUrl,
+        description: video.description,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// yt-dlp style upload date (YYYYMMDD), which relativeFromYmd() expects.
+  String _ymd(DateTime date) {
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '${date.year}$m$d';
+  }
+
+  /// YouTube's own related-video list for [urlOrId] — no extra search call.
+  Future<List<YoutubeSearchResult>> relatedVideos(String urlOrId) async {
+    try {
+      final video = await _client.videos.get(urlOrId);
+      final related = await _client.videos.getRelatedVideos(video);
+      if (related == null) return const [];
+      return related
+          .take(10)
+          .map(
+            (v) => YoutubeSearchResult(
+              id: v.id.value,
+              title: v.title,
+              author: v.author,
+              durationSec: v.duration?.inSeconds ?? 0,
+              viewCount: v.engagement.viewCount,
+              thumbnailUrl: v.thumbnails.highResUrl,
+              url: v.url,
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   String _videoNote(String label) {
     final lower = label.toLowerCase();
     if (lower.contains('144') || lower.contains('240')) return 'Data saver';
@@ -220,7 +282,10 @@ class YoutubeService {
 
   /// Fetches the caption track of [urlOrId] as WebVTT text (for in-player
   /// subtitle overlay), or null when no captions are available.
-  Future<String?> fetchCaptionsText(String urlOrId, {String? languageCode}) async {
+  Future<String?> fetchCaptionsText(
+    String urlOrId, {
+    String? languageCode,
+  }) async {
     try {
       final manifest = await _client.videos.closedCaptions.getManifest(urlOrId);
       var tracks = <ClosedCaptionTrackInfo>[];
@@ -236,7 +301,9 @@ class YoutubeService {
       final track = await _client.videos.closedCaptions.get(tracks.first);
       final buffer = StringBuffer('WEBVTT\n\n');
       for (final caption in track.captions) {
-        buffer.writeln('${_vttTime(caption.offset)} --> ${_vttTime(caption.end)}');
+        buffer.writeln(
+          '${_vttTime(caption.offset)} --> ${_vttTime(caption.end)}',
+        );
         buffer.writeln(caption.text.replaceAll('\n', ' ').trim());
         buffer.writeln();
       }
@@ -328,7 +395,9 @@ class YoutubeService {
           final expectedMs = (received * 1000) ~/ bytesPerSecond;
           final elapsedMs = stopwatch.elapsedMilliseconds;
           if (expectedMs > elapsedMs) {
-            await Future.delayed(Duration(milliseconds: expectedMs - elapsedMs));
+            await Future.delayed(
+              Duration(milliseconds: expectedMs - elapsedMs),
+            );
             if (isCancelled()) {
               cancelled = true;
               break;

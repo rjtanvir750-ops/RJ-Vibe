@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
 import '../state/app_state.dart';
@@ -60,12 +61,20 @@ class _HomeScreenState extends State<HomeScreen> {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     _topicIndex = nowMs % 3;
     final state = AppStateScope.of(context);
+    // Show the last feed immediately; the fresh request runs behind it.
+    if (state.cachedFeed.isNotEmpty) {
+      _freshVideos = state.cachedFeed;
+      _freshLoading = false;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadFreshVideos(state);
+      if (mounted) _loadFreshVideos(state, firstLoad: true);
     });
   }
 
-  Future<void> _loadFreshVideos(AppState state) async {
+  Future<void> _loadFreshVideos(
+    AppState state, {
+    bool firstLoad = false,
+  }) async {
     // Widget tests run with fake async timers; skip the network fetch
     // there so no timers are left pending after the test.
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
@@ -78,14 +87,20 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       // Data saver: fewer items per request so the feed appears fast even
       // on a slow connection.
-      final results = await state
-          .searchYoutubeVideos(topic, limit: state.dataSaver ? 12 : 20)
-          .timeout(const Duration(seconds: 12));
+      // First load reuses the request already started by the splash screen;
+      // later loads (refresh / category change) query the new topic.
+      final results = firstLoad
+          ? await state.homeFeed()
+          : await state
+                .searchYoutubeVideos(topic, limit: state.dataSaver ? 12 : 20)
+                .timeout(const Duration(seconds: 10));
       if (!mounted) return;
+      final fresh = results.take(state.dataSaver ? 12 : 20).toList();
       setState(() {
-        _freshVideos = results.take(state.dataSaver ? 12 : 20).toList();
+        _freshVideos = fresh;
         _freshLoading = false;
       });
+      if (fresh.isNotEmpty) state.cacheFeed(fresh);
     } catch (_) {
       if (!mounted) return;
       setState(() => _freshLoading = false);
@@ -100,7 +115,11 @@ class _HomeScreenState extends State<HomeScreen> {
     await _loadFreshVideos(state);
   }
 
-  void _handleSearchOrUrlSubmit(BuildContext context, AppState state, String raw) {
+  void _handleSearchOrUrlSubmit(
+    BuildContext context,
+    AppState state,
+    String raw,
+  ) {
     final val = raw.trim();
     if (val.isEmpty) return;
 
@@ -207,7 +226,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Professional YouTube-style card: edge-to-edge real thumbnail,
   /// duration badge, channel row below. No fake badges or play button.
-  Widget _buildYtResultCard(BuildContext context, AppState state, YoutubeSearchResult r) {
+  Widget _buildYtResultCard(
+    BuildContext context,
+    AppState state,
+    YoutubeSearchResult r,
+  ) {
     final meta = [
       r.author,
       if (r.viewsText.isNotEmpty) r.viewsText,
@@ -238,24 +261,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     fit: BoxFit.cover,
                     cacheWidth: state.dataSaver ? 480 : 720,
                     filterQuality: FilterQuality.low,
-                    errorBuilder: (c, e, st) => Image.asset(
-                      thumbCinema,
-                      fit: BoxFit.cover,
-                    ),
+                    errorBuilder: (c, e, st) =>
+                        Image.asset(thumbCinema, fit: BoxFit.cover),
                   ),
                   if (r.durationSec > 0)
                     Positioned(
                       right: 8,
                       bottom: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           formatDuration(r.durationSec),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -273,7 +300,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     backgroundColor: const Color(0xFF27272E),
                     child: Text(
                       r.author.isNotEmpty ? r.author[0].toUpperCase() : 'R',
-                      style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -285,22 +316,36 @@ class _HomeScreenState extends State<HomeScreen> {
                           r.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.25),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
+                          ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           meta,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.grey, fontSize: 12),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     tooltip: state.tr('Download', 'ডাউনলোড'),
-                    icon: const Icon(Icons.download_outlined, color: Colors.white70, size: 20),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    icon: const Icon(
+                      Icons.download_outlined,
+                      color: Colors.white70,
+                      size: 20,
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
                     onPressed: () => showDownloadOptionsSheet(
                       context,
                       title: r.title,
@@ -321,13 +366,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSkeletonCard() {
     Widget bar(double w, double h) => Container(
-          width: w,
-          height: h,
-          decoration: BoxDecoration(
-            color: const Color(0xFF1F1F24),
-            borderRadius: BorderRadius.circular(6),
-          ),
-        );
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1F24),
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 14),
       child: Column(
@@ -341,7 +386,10 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const CircleAvatar(radius: 18, backgroundColor: Color(0xFF1F1F24)),
+              const CircleAvatar(
+                radius: 18,
+                backgroundColor: Color(0xFF1F1F24),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -376,10 +424,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: const Color(0xFFEF4444),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+              child: const Icon(
+                Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
             ),
             const SizedBox(width: 8),
-            const Text('RJ Vibe', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+            const Text(
+              'RJ Vibe',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            ),
           ],
         ),
         actions: [
@@ -419,10 +474,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   right: 8,
                   child: Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFEF4444),
+                      shape: BoxShape.circle,
+                    ),
                     child: Text(
                       '${state.activeDownloadCount}',
-                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -439,220 +500,258 @@ class _HomeScreenState extends State<HomeScreen> {
         color: const Color(0xFFEF4444),
         onRefresh: () => _refreshHome(state),
         child: ListView(
-        padding: const EdgeInsets.only(bottom: 110),
-        children: [
-          if (_showSearch)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: TextField(
-                controller: _searchController,
-                autofocus: true,
-                onChanged: (v) => setState(() => _searchQuery = v),
-                onSubmitted: (v) => _handleSearchOrUrlSubmit(context, state, v),
-                decoration: InputDecoration(
-                  hintText: state.tr('Search any video... or paste a link', 'যেকোনো ভিডিও খুঁজুন... বা লিংক পেস্ট করুন'),
-                  prefixIcon: const Icon(Icons.search, color: Color(0xFFEF4444)),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          onPressed: _clearSearch,
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: const Color(0xFF1F1F24),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
+          padding: const EdgeInsets.only(bottom: 110),
+          children: [
+            if (_showSearch)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  onSubmitted: (v) =>
+                      _handleSearchOrUrlSubmit(context, state, v),
+                  decoration: InputDecoration(
+                    hintText: state.tr(
+                      'Search any video... or paste a link',
+                      'যেকোনো ভিডিও খুঁজুন... বা লিংক পেস্ট করুন',
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: Color(0xFFEF4444),
+                    ),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: _clearSearch,
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: const Color(0xFF1F1F24),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
+
+            if (_searching || _ytResults.isNotEmpty || _ytError != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '${state.tr('Search results', 'সার্চের ফলাফল')}: $_submittedQuery',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    if (!_searching)
+                      Text(
+                        '${_ytResults.length} ${state.tr('videos', 'টি ভিডিও')}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (_searching)
+                const Padding(
+                  padding: EdgeInsets.all(28),
+                  child: Center(
+                    child: CircularProgressIndicator(color: Color(0xFFEF4444)),
+                  ),
+                )
+              else if (_ytError != null && _ytResults.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: Text(
+                      _ytError!,
+                      style: const TextStyle(color: Colors.grey),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              else
+                ..._ytResults.map((r) => _buildYtResultCard(context, state, r)),
+            ],
+
+            // Media categories (For you / Subscriptions / Shorts / Music ...)
+            SizedBox(
+              height: 54,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: feedCategories.length,
+                itemBuilder: (context, index) {
+                  final cat = feedCategories[index];
+                  final isSelected = _selectedCategory == index;
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _selectedCategory = index;
+                        _topicIndex = DateTime.now().millisecondsSinceEpoch % 3;
+                        _freshVideos = const [];
+                      });
+                      _loadFreshVideos(state);
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
+                      ),
+                      padding: const EdgeInsets.fromLTRB(6, 4, 14, 4),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? Colors.white
+                            : const Color(0xFF1F1F24),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: isSelected ? Colors.white : Colors.white10,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isSelected
+                                  ? const Color(0xFFEF4444)
+                                        .withValues(alpha: 0.12)
+                                  : const Color(0xFF27272E),
+                            ),
+                            child: Icon(
+                              cat.icon,
+                              size: 14,
+                              color: isSelected
+                                  ? const Color(0xFFEF4444)
+                                  : cat.color,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            cat.name,
+                            style: TextStyle(
+                              color: isSelected ? Colors.black : Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
 
-          if (_searching || _ytResults.isNotEmpty || _ytError != null) ...[
+            // Quick Tools Row (AI Models, 100+ Sites, Private Vault)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: Row(
+                children: [
+                  _quickTile(
+                    context,
+                    icon: Icons.auto_awesome,
+                    color: Colors.amber,
+                    label: state.tr('50 AI Models', '৫০টি AI মডেল'),
+                    onTap: () => Navigator.pushNamed(context, '/ai-models'),
+                  ),
+                  const SizedBox(width: 8),
+                  _quickTile(
+                    context,
+                    icon: Icons.public,
+                    color: const Color(0xFFEF4444),
+                    label: state.tr('100+ Portals', '১০০+ সাইট'),
+                    onTap: () =>
+                        Navigator.pushNamed(context, '/site-directory'),
+                  ),
+                  const SizedBox(width: 8),
+                  _quickTile(
+                    context,
+                    icon: Icons.lock_outline,
+                    color: Colors.greenAccent,
+                    label: state.tr('Vault', 'ভল্ট'),
+                    onTap: () => Navigator.pushNamed(context, '/vault'),
+                  ),
+                ],
+              ),
+            ),
+
+            // Feed header (real videos for the selected category)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Flexible(
+                  Expanded(
                     child: Text(
-                      '${state.tr('Search results', 'সার্চের ফলাফল')}: $_submittedQuery',
+                      feedCategories[_selectedCategory].name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                  if (!_searching)
+                  if (!_freshLoading && _freshVideos.isNotEmpty)
                     Text(
-                      '${_ytResults.length} ${state.tr('videos', 'টি ভিডিও')}',
+                      '${_freshVideos.length} ${state.tr('videos', 'টি ভিডিও')}',
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                 ],
               ),
             ),
-            if (_searching)
-              const Padding(
-                padding: EdgeInsets.all(28),
-                child: Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
-              )
-            else if (_ytError != null && _ytResults.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Text(_ytError!, style: const TextStyle(color: Colors.grey), textAlign: TextAlign.center),
-                ),
-              )
+            if (_freshLoading && _freshVideos.isEmpty)
+              ...List.generate(4, (_) => _buildSkeletonCard())
+            else if (_freshVideos.isNotEmpty)
+              ..._freshVideos.map((r) => _buildYtResultCard(context, state, r))
             else
-              ..._ytResults.map((r) => _buildYtResultCard(context, state, r)),
-          ],
-
-          // Media categories (For you / Subscriptions / Shorts / Music ...)
-          SizedBox(
-            height: 54,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: feedCategories.length,
-              itemBuilder: (context, index) {
-                final cat = feedCategories[index];
-                final isSelected = _selectedCategory == index;
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedCategory = index;
-                      _topicIndex = DateTime.now().millisecondsSinceEpoch % 3;
-                      _freshVideos = const [];
-                    });
-                    _loadFreshVideos(state);
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                    padding: const EdgeInsets.fromLTRB(6, 4, 14, 4),
-                    decoration: BoxDecoration(
-                      color: isSelected ? Colors.white : const Color(0xFF1F1F24),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: isSelected ? Colors.white : Colors.white10,
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 44,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      state.tr(
+                        'Could not load fresh videos. Check your internet and pull down to refresh.',
+                        'নতুন ভিডিও লোড করা যায়নি। ইন্টারনেট দেখে নিচে টেনে রিফ্রেশ করুন।',
                       ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isSelected
-                                ? const Color(0xFFEF4444).withValues(alpha: 0.12)
-                                : const Color(0xFF27272E),
-                          ),
-                          child: Icon(
-                            cat.icon,
-                            size: 14,
-                            color: isSelected ? const Color(0xFFEF4444) : cat.color,
-                          ),
-                        ),
-                        const SizedBox(width: 7),
-                        Text(
-                          cat.name,
-                          style: TextStyle(
-                            color: isSelected ? Colors.black : Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        state.resetHomeFeed();
+                        _loadFreshVideos(state, firstLoad: true);
+                      },
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: Text(state.tr('Retry', 'আবার চেষ্টা করুন')),
                     ),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Quick Tools Row (AI Models, 100+ Sites, Private Vault)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Row(
-              children: [
-                _quickTile(
-                  context,
-                  icon: Icons.auto_awesome,
-                  color: Colors.amber,
-                  label: state.tr('50 AI Models', '৫০টি AI মডেল'),
-                  onTap: () => Navigator.pushNamed(context, '/ai-models'),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                _quickTile(
-                  context,
-                  icon: Icons.public,
-                  color: const Color(0xFFEF4444),
-                  label: state.tr('100+ Portals', '১০০+ সাইট'),
-                  onTap: () => Navigator.pushNamed(context, '/site-directory'),
-                ),
-                const SizedBox(width: 8),
-                _quickTile(
-                  context,
-                  icon: Icons.lock_outline,
-                  color: Colors.greenAccent,
-                  label: state.tr('Vault', 'ভল্ট'),
-                  onTap: () => Navigator.pushNamed(context, '/vault'),
-                ),
-              ],
-            ),
-          ),
-
-          // Feed header (real videos for the selected category)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    feedCategories[_selectedCategory].name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                if (!_freshLoading && _freshVideos.isNotEmpty)
-                  Text(
-                    '${_freshVideos.length} ${state.tr('videos', 'টি ভিডিও')}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-              ],
-            ),
-          ),
-          if (_freshLoading && _freshVideos.isEmpty)
-            ...List.generate(4, (_) => _buildSkeletonCard())
-          else if (_freshVideos.isNotEmpty)
-            ..._freshVideos.map((r) => _buildYtResultCard(context, state, r))
-          else
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                children: [
-                  const Icon(Icons.cloud_off_outlined, size: 44, color: Colors.grey),
-                  const SizedBox(height: 12),
-                  Text(
-                    state.tr(
-                      'Could not load fresh videos. Check your internet and pull down to refresh.',
-                      'নতুন ভিডিও লোড করা যায়নি। ইন্টারনেট দেখে নিচে টেনে রিফ্রেশ করুন।',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: () => _loadFreshVideos(state),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: Text(state.tr('Retry', 'আবার চেষ্টা করুন')),
-                  ),
-                ],
               ),
-            ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -684,7 +783,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

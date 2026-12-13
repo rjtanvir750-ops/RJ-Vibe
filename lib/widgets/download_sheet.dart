@@ -74,7 +74,8 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     if (_didInit) return;
     _didInit = true;
     _isYoutube = extractYouTubeId(widget.url) != null;
-    _isDirect = isDirectMediaUrl(widget.url) ||
+    _isDirect =
+        isDirectMediaUrl(widget.url) ||
         isImageUrl(widget.url) ||
         widget.url.toLowerCase().split('?').first.endsWith('.mpd');
     _directExt = _extensionOf(widget.url);
@@ -104,7 +105,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     try {
       final formats = await _state.youtubeFormats(widget.url);
       if (!mounted) return;
-      final videos = formats.where((f) => f.kind == YoutubeFormatKind.video).toList();
+      final videos = formats
+          .where((f) => f.kind == YoutubeFormatKind.video)
+          .toList();
       YoutubeFormat? preferred;
       if (_state.autoSelectFormat) {
         // Honor the quality picked in Download settings (4K -> 2160, etc.);
@@ -112,7 +115,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
         final pref = _state.preferredQuality.trim();
         final want = pref == '4K' ? '2160' : (pref.contains('p') ? pref : null);
         if (want != null) {
-          final matches = videos.where((f) => f.label.startsWith(want)).toList();
+          final matches = videos
+              .where((f) => f.label.startsWith(want))
+              .toList();
           if (matches.isNotEmpty) {
             preferred = matches.first;
             final codec = _state.preferredCodec.toLowerCase();
@@ -131,7 +136,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
           if (v720.isNotEmpty) preferred = v720.first;
         }
         if (preferred == null) {
-          final v1080 = videos.where((f) => f.label.startsWith('1080')).toList();
+          final v1080 = videos
+              .where((f) => f.label.startsWith('1080'))
+              .toList();
           if (v1080.isNotEmpty) preferred = v1080.first;
         }
       }
@@ -165,7 +172,13 @@ class _DownloadSheetState extends State<_DownloadSheet> {
       initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
     );
     if (time == null || !mounted) return;
-    final when = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final when = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
     if (!when.isAfter(DateTime.now())) {
       showAppSnackBar(
         context,
@@ -232,15 +245,24 @@ class _DownloadSheetState extends State<_DownloadSheet> {
       showAppSnackBar(
         context,
         scheduledAtMs > 0
-            ? state.tr('Download scheduled — it will start automatically.', 'ডাউনলোড শিডিউল হয়েছে — অটোমেটিক শুরু হবে।')
-            : state.tr('Download started — see the Downloads tab.', 'ডাউনলোড শুরু হয়েছে — Downloads ট্যাবে দেখুন।'),
+            ? state.tr(
+                'Download scheduled — it will start automatically.',
+                'ডাউনলোড শিডিউল হয়েছে — অটোমেটিক শুরু হবে।',
+              )
+            : state.tr(
+                'Download started — see the Downloads tab.',
+                'ডাউনলোড শুরু হয়েছে — Downloads ট্যাবে দেখুন।',
+              ),
       );
       Navigator.pop(context);
     } else if (outcome == DownloadStartOutcome.alreadyActive) {
       _started = false;
       showAppSnackBar(
         context,
-        state.tr('This file is already downloading.', 'এই ফাইলটি ইতিমধ্যেই ডাউনলোড হচ্ছে।'),
+        state.tr(
+          'This file is already downloading.',
+          'এই ফাইলটি ইতিমধ্যেই ডাউনলোড হচ্ছে।',
+        ),
       );
       Navigator.pop(context);
     } else {
@@ -255,8 +277,12 @@ class _DownloadSheetState extends State<_DownloadSheet> {
   @override
   Widget build(BuildContext context) {
     final state = _state;
-    final videoFormats = _formats.where((f) => f.kind == YoutubeFormatKind.video).toList();
-    final audioFormats = _formats.where((f) => f.kind == YoutubeFormatKind.audio).toList();
+    final videoFormats = _formats
+        .where((f) => f.kind == YoutubeFormatKind.video)
+        .toList();
+    final audioFormats = _formats
+        .where((f) => f.kind == YoutubeFormatKind.audio)
+        .toList();
 
     return DraggableScrollableSheet(
       expand: false,
@@ -265,7 +291,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
       minChildSize: 0.45,
       builder: (ctx, scrollController) {
         return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
           child: ListView(
             controller: scrollController,
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
@@ -283,11 +311,13 @@ class _DownloadSheetState extends State<_DownloadSheet> {
               ),
               Row(
                 children: [
-                  
                   Expanded(
                     child: Text(
                       state.tr('Download video as', 'ডাউনলোড অপশন'),
-                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -301,7 +331,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: (widget.thumbnailUrl != null && widget.thumbnailUrl!.isNotEmpty)
+                    child:
+                        (widget.thumbnailUrl != null &&
+                            widget.thumbnailUrl!.isNotEmpty)
                         ? Image.network(
                             widget.thumbnailUrl!,
                             width: 74,
@@ -335,14 +367,20 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                           widget.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           widget.durationSec > 0
                               ? '${formatDuration(widget.durationSec)} • ${Uri.tryParse(widget.url)?.host ?? ''}'
                               : (Uri.tryParse(widget.url)?.host ?? ''),
-                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey,
+                          ),
                         ),
                       ],
                     ),
@@ -355,32 +393,49 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 GestureDetector(
                   onTap: () => setState(() => _trimOn = !_trimOn),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF15151C),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: _trimOn ? const Color(0xFFEF4444) : Colors.white10,
+                        color: _trimOn
+                            ? const Color(0xFFEF4444)
+                            : Colors.white10,
                       ),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.content_cut_rounded, color: Color(0xFFEF4444), size: 18),
+                        const Icon(
+                          Icons.content_cut_rounded,
+                          color: Color(0xFFEF4444),
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           state.tr('Trim video', 'ভিডিও ট্রিম করুন'),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
                         ),
                         const Spacer(),
                         Text(
                           _trimOn
                               ? '${formatDuration(_trimStart.round())} → ${formatDuration(_trimEnd.round())}'
                               : state.tr('Cut start & end', 'শুরু ও শেষ কাটুন'),
-                          style: const TextStyle(color: Colors.grey, fontSize: 11),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 11,
+                          ),
                         ),
                         const SizedBox(width: 4),
                         Icon(
-                          _trimOn ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                          _trimOn
+                              ? Icons.keyboard_arrow_up
+                              : Icons.keyboard_arrow_down,
                           color: Colors.grey,
                           size: 18,
                         ),
@@ -392,11 +447,21 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Text(state.tr('Start', 'শুরু'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                      Text(
+                        state.tr('Start', 'শুরু'),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
                       const Spacer(),
                       Text(
                         formatDuration(_trimStart.round()),
-                        style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold, fontSize: 12),
+                        style: const TextStyle(
+                          color: Color(0xFFEF4444),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -407,16 +472,34 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                     activeColor: const Color(0xFFEF4444),
                     inactiveColor: Colors.white24,
                     onChanged: (v) => setState(
-                      () => _trimStart = v.clamp(0, (_trimEnd - 1).clamp(0, widget.durationSec.toDouble())).toDouble(),
+                      () => _trimStart = v
+                          .clamp(
+                            0,
+                            (_trimEnd - 1).clamp(
+                              0,
+                              widget.durationSec.toDouble(),
+                            ),
+                          )
+                          .toDouble(),
                     ),
                   ),
                   Row(
                     children: [
-                      Text(state.tr('End', 'শেষ'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                      Text(
+                        state.tr('End', 'শেষ'),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
                       const Spacer(),
                       Text(
                         formatDuration(_trimEnd.round()),
-                        style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold, fontSize: 12),
+                        style: const TextStyle(
+                          color: Color(0xFFEF4444),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -427,7 +510,15 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                     activeColor: const Color(0xFFEF4444),
                     inactiveColor: Colors.white24,
                     onChanged: (v) => setState(
-                      () => _trimEnd = v.clamp((_trimStart + 1).clamp(0, widget.durationSec.toDouble()), widget.durationSec.toDouble()).toDouble(),
+                      () => _trimEnd = v
+                          .clamp(
+                            (_trimStart + 1).clamp(
+                              0,
+                              widget.durationSec.toDouble(),
+                            ),
+                            widget.durationSec.toDouble(),
+                          )
+                          .toDouble(),
                     ),
                   ),
                 ],
@@ -440,11 +531,19 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                     padding: const EdgeInsets.symmetric(vertical: 30),
                     child: Column(
                       children: [
-                        const CircularProgressIndicator(color: Color(0xFFEF4444)),
+                        const CircularProgressIndicator(
+                          color: Color(0xFFEF4444),
+                        ),
                         const SizedBox(height: 12),
                         Text(
-                          state.tr('Reading available formats…', 'ফরম্যাট খোঁজা হচ্ছে…'),
-                          style: const TextStyle(color: Colors.grey, fontSize: 12),
+                          state.tr(
+                            'Reading available formats…',
+                            'ফরম্যাট খোঁজা হচ্ছে…',
+                          ),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -453,13 +552,19 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                   _errorBox(ctx, state)
                 else ...[
                   if (audioFormats.isNotEmpty) ...[
-                    _sectionTitle(state.tr('Audio & Music', 'অডিও ও মিউজিক'), audioFormats.length),
+                    _sectionTitle(
+                      state.tr('Audio & Music', 'অডিও ও মিউজিক'),
+                      audioFormats.length,
+                    ),
                     const SizedBox(height: 8),
                     ...audioFormats.map((f) => _formatRow(f, state)),
                     const SizedBox(height: 8),
                   ],
                   if (videoFormats.isNotEmpty) ...[
-                    _sectionTitle(state.tr('Video Quality', 'ভিডিও কোয়ালিটি'), videoFormats.length),
+                    _sectionTitle(
+                      state.tr('Video Quality', 'ভিডিও কোয়ালিটি'),
+                      videoFormats.length,
+                    ),
                     const SizedBox(height: 8),
                     ...videoFormats.map((f) => _formatRow(f, state)),
                   ],
@@ -488,9 +593,15 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                           margin: EdgeInsets.only(right: fmt == 'MP4' ? 8 : 0),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color: active ? const Color(0xFFEF4444) : const Color(0xFF131317),
+                            color: active
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF131317),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: active ? const Color(0xFFEF4444) : Colors.white12),
+                            border: Border.all(
+                              color: active
+                                  ? const Color(0xFFEF4444)
+                                  : Colors.white12,
+                            ),
                           ),
                           child: Center(
                             child: Text(
@@ -526,7 +637,10 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                     children: [
                       Text(
                         state.tr('Web page link', 'ওয়েব পেজ লিংক'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -534,7 +648,10 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                           'RJ Vibe will try to find a direct media or HLS stream on this link and download it.',
                           'RJ Vibe এই লিংকে সরাসরি ভিডিও বা HLS স্ট্রিম খুঁজে ডাউনলোড করার চেষ্টা করবে।',
                         ),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
                       ),
                     ],
                   ),
@@ -547,7 +664,10 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 activeColor: const Color(0xFFEF4444),
                 onChanged: (v) => setState(() => _saveToVault = v),
                 title: Text(
-                  state.tr('Hide in Private Vault', 'প্রাইভেট ভল্টে লুকিয়ে রাখুন'),
+                  state.tr(
+                    'Hide in Private Vault',
+                    'প্রাইভেট ভল্টে লুকিয়ে রাখুন',
+                  ),
                   style: const TextStyle(fontSize: 14),
                 ),
               ),
@@ -567,16 +687,25 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
-                          onTap: (_isYoutube && (_loading || _selected == null)) ? null : _start,
+                          onTap: (_isYoutube && (_loading || _selected == null))
+                              ? null
+                              : _start,
                           child: Center(
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.download_rounded, color: Colors.white),
+                                const Icon(
+                                  Icons.download_rounded,
+                                  color: Colors.white,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   state.tr('Download', 'ডাউনলোড'),
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ],
                             ),
@@ -598,7 +727,10 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white10),
                         ),
-                        child: const Icon(Icons.schedule_rounded, color: Colors.white),
+                        child: const Icon(
+                          Icons.schedule_rounded,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -615,8 +747,14 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-        Text('$count', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        Text(
+          text,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+        ),
+        Text(
+          '$count',
+          style: const TextStyle(fontSize: 12, color: Colors.grey),
+        ),
       ],
     );
   }
@@ -652,12 +790,14 @@ class _DownloadSheetState extends State<_DownloadSheet> {
       }
     } else {
       final resToken = f.label.split(' ').first;
-      final resNum = int.tryParse(RegExp(r'\d+').firstMatch(resToken)?.group(0) ?? '') ?? 0;
+      final resNum =
+          int.tryParse(RegExp(r'\d+').firstMatch(resToken)?.group(0) ?? '') ??
+          0;
       badgeTop = resNum >= 2160
           ? '4K'
           : resNum >= 1440
-              ? '2K'
-              : resToken.replaceAll('p60', '').replaceAll('p', '');
+          ? '2K'
+          : resToken.replaceAll('p60', '').replaceAll('p', '');
       badgeBottom = 'HD';
       title = resToken;
       if (resNum >= 2160) {
@@ -719,7 +859,11 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 children: [
                   Text(
                     badgeTop,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: badgeFg),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: badgeFg,
+                    ),
                   ),
                   Text(
                     badgeBottom,
@@ -744,19 +888,29 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: tierBg,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           tier,
-                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: tierFg),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: tierFg,
+                          ),
                         ),
                       ),
                     ],
@@ -780,7 +934,10 @@ class _DownloadSheetState extends State<_DownloadSheet> {
               ),
               child: Text(
                 f.sizeText,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -824,7 +981,10 @@ class _DownloadSheetState extends State<_DownloadSheet> {
             children: [
               Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 20),
               SizedBox(width: 6),
-              Text('Formats unavailable', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                'Formats unavailable',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -855,7 +1015,11 @@ class _DownloadSheetState extends State<_DownloadSheet> {
   }
 }
 
-void _showServerOrBrowserHint(BuildContext context, AppState state, String url) {
+void _showServerOrBrowserHint(
+  BuildContext context,
+  AppState state,
+  String url,
+) {
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -877,7 +1041,9 @@ void _showServerOrBrowserHint(BuildContext context, AppState state, String url) 
           child: Text(state.tr('Server Settings', 'সার্ভার সেটিংস')),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFEF4444),
+          ),
           onPressed: () {
             Navigator.pop(ctx);
             state.openInAppBrowser(url);

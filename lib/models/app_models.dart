@@ -137,28 +137,28 @@ class DownloadTask {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'url': url,
-        'filePath': filePath,
-        'thumbnailAsset': thumbnailAsset,
-        'quality': quality,
-        'format': format,
-        'totalBytes': totalBytes,
-        'downloadedBytes': downloadedBytes,
-        'progress': progress,
-        'status': status.name,
-        'createdAt': createdAt,
-        'isPrivate': isPrivate,
-        'durationSec': durationSec,
-        'errorMessage': errorMessage,
-        'streamTag': streamTag,
-        'source': source,
-        'trimStartSec': trimStartSec,
-        'trimEndSec': trimEndSec,
-        'scheduledAtMs': scheduledAtMs,
-        'audioUrl': audioUrl,
-      };
+    'id': id,
+    'title': title,
+    'url': url,
+    'filePath': filePath,
+    'thumbnailAsset': thumbnailAsset,
+    'quality': quality,
+    'format': format,
+    'totalBytes': totalBytes,
+    'downloadedBytes': downloadedBytes,
+    'progress': progress,
+    'status': status.name,
+    'createdAt': createdAt,
+    'isPrivate': isPrivate,
+    'durationSec': durationSec,
+    'errorMessage': errorMessage,
+    'streamTag': streamTag,
+    'source': source,
+    'trimStartSec': trimStartSec,
+    'trimEndSec': trimEndSec,
+    'scheduledAtMs': scheduledAtMs,
+    'audioUrl': audioUrl,
+  };
 
   factory DownloadTask.fromJson(Map<String, dynamic> json) {
     final statusName = json['status'] as String? ?? 'completed';
@@ -171,13 +171,16 @@ class DownloadTask {
       title: json['title'] as String? ?? 'Media File',
       url: json['url'] as String? ?? '',
       filePath: json['filePath'] as String? ?? '',
-      thumbnailAsset: json['thumbnailAsset'] as String? ?? 'assets/images/cinema.jpg',
+      thumbnailAsset:
+          json['thumbnailAsset'] as String? ?? 'assets/images/cinema.jpg',
       quality: json['quality'] as String? ?? '1080p',
       format: json['format'] as String? ?? 'MP4',
       totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
       downloadedBytes: (json['downloadedBytes'] as num?)?.toInt() ?? 0,
       progress: (json['progress'] as num?)?.toDouble() ?? 0.0,
-      status: parsedStatus == DownloadStatus.downloading ? DownloadStatus.paused : parsedStatus,
+      status: parsedStatus == DownloadStatus.downloading
+          ? DownloadStatus.paused
+          : parsedStatus,
       createdAt: json['createdAt'] as String? ?? '',
       isPrivate: json['isPrivate'] as bool? ?? false,
       durationSec: (json['durationSec'] as num?)?.toInt() ?? 0,
@@ -210,22 +213,23 @@ class WatchLaterItem {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'url': url,
-        'thumbnailAsset': thumbnailAsset,
-        'durationSec': durationSec,
-        'savedAt': savedAt,
-      };
+    'id': id,
+    'title': title,
+    'url': url,
+    'thumbnailAsset': thumbnailAsset,
+    'durationSec': durationSec,
+    'savedAt': savedAt,
+  };
 
   factory WatchLaterItem.fromJson(Map<String, dynamic> json) => WatchLaterItem(
-        id: json['id'] as String,
-        title: json['title'] as String? ?? '',
-        url: json['url'] as String? ?? '',
-        thumbnailAsset: json['thumbnailAsset'] as String? ?? 'assets/images/nature.jpg',
-        durationSec: (json['durationSec'] as num?)?.toInt() ?? 0,
-        savedAt: json['savedAt'] as String? ?? '',
-      );
+    id: json['id'] as String,
+    title: json['title'] as String? ?? '',
+    url: json['url'] as String? ?? '',
+    thumbnailAsset:
+        json['thumbnailAsset'] as String? ?? 'assets/images/nature.jpg',
+    durationSec: (json['durationSec'] as num?)?.toInt() ?? 0,
+    savedAt: json['savedAt'] as String? ?? '',
+  );
 }
 
 class BrowserEntry {
@@ -240,16 +244,16 @@ class BrowserEntry {
   });
 
   Map<String, dynamic> toJson() => {
-        'url': url,
-        'title': title,
-        'timestamp': timestamp,
-      };
+    'url': url,
+    'title': title,
+    'timestamp': timestamp,
+  };
 
   factory BrowserEntry.fromJson(Map<String, dynamic> json) => BrowserEntry(
-        url: json['url'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        timestamp: json['timestamp'] as String? ?? '',
-      );
+    url: json['url'] as String? ?? '',
+    title: json['title'] as String? ?? '',
+    timestamp: json['timestamp'] as String? ?? '',
+  );
 }
 
 class WatchHistoryItem {
@@ -270,18 +274,20 @@ class WatchHistoryItem {
   });
 
   Map<String, dynamic> toJson() => {
-        'title': title,
-        'url': url,
-        'thumbnailAsset': thumbnailAsset,
-        'durationSec': durationSec,
-        'watchedAt': watchedAt,
-        'isLocalFile': isLocalFile,
-      };
+    'title': title,
+    'url': url,
+    'thumbnailAsset': thumbnailAsset,
+    'durationSec': durationSec,
+    'watchedAt': watchedAt,
+    'isLocalFile': isLocalFile,
+  };
 
-  factory WatchHistoryItem.fromJson(Map<String, dynamic> json) => WatchHistoryItem(
+  factory WatchHistoryItem.fromJson(Map<String, dynamic> json) =>
+      WatchHistoryItem(
         title: json['title'] as String? ?? '',
         url: json['url'] as String? ?? '',
-        thumbnailAsset: json['thumbnailAsset'] as String? ?? 'assets/images/cinema.jpg',
+        thumbnailAsset:
+            json['thumbnailAsset'] as String? ?? 'assets/images/cinema.jpg',
         durationSec: (json['durationSec'] as num?)?.toInt() ?? 0,
         watchedAt: json['watchedAt'] as String? ?? '',
         isLocalFile: json['isLocalFile'] as bool? ?? false,
@@ -304,28 +310,28 @@ class SiteAccount {
   });
 
   SiteAccount copyWith({bool? isSignedIn, String? username}) => SiteAccount(
-        id: id,
-        name: name,
-        loginUrl: loginUrl,
-        isSignedIn: isSignedIn ?? this.isSignedIn,
-        username: username ?? this.username,
-      );
+    id: id,
+    name: name,
+    loginUrl: loginUrl,
+    isSignedIn: isSignedIn ?? this.isSignedIn,
+    username: username ?? this.username,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'loginUrl': loginUrl,
-        'isSignedIn': isSignedIn,
-        'username': username,
-      };
+    'id': id,
+    'name': name,
+    'loginUrl': loginUrl,
+    'isSignedIn': isSignedIn,
+    'username': username,
+  };
 
   factory SiteAccount.fromJson(Map<String, dynamic> json) => SiteAccount(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        loginUrl: json['loginUrl'] as String,
-        isSignedIn: json['isSignedIn'] as bool? ?? false,
-        username: json['username'] as String? ?? '',
-      );
+    id: json['id'] as String,
+    name: json['name'] as String,
+    loginUrl: json['loginUrl'] as String,
+    isSignedIn: json['isSignedIn'] as bool? ?? false,
+    username: json['username'] as String? ?? '',
+  );
 }
 
 class DnsProfile {

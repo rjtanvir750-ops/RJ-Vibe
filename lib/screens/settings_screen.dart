@@ -10,7 +10,7 @@ import '../data/seed_data.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 
-const String appVersion = '1.6.1';
+const String appVersion = '1.7.0';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -24,15 +24,24 @@ class SettingsScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF131317),
         title: Row(
           children: [
-            Text(state.tr('Settings', 'সেটিংস'), style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              state.tr('Settings', 'সেটিংস'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: const Color(0xFF1F1F24), borderRadius: BorderRadius.circular(12)),
-            child: const Text('v$appVersion', style: TextStyle(color: Color(0xFFEF4444), fontSize: 12)),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1F1F24),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'v$appVersion',
+              style: TextStyle(color: Color(0xFFEF4444), fontSize: 12),
+            ),
           ),
         ],
       ),
@@ -43,7 +52,9 @@ class SettingsScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF3A1113), Color(0xFF1F1F24)]),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF3A1113), Color(0xFF1F1F24)],
+              ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0x66EF4444)),
             ),
@@ -51,7 +62,10 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: const Icon(Icons.lock, color: Colors.white, size: 22),
                 ),
                 const SizedBox(width: 12),
@@ -61,13 +75,25 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       Text(
                         state.tr('Private Vault', 'প্রাইভেট ভল্ট'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                       Text(
                         state.hasVaultPin
-                            ? state.tr('PIN protected • Tap to open', 'পিন সুরক্ষিত • খুলতে ট্যাপ করুন')
-                            : state.tr('Hide private media behind a PIN', 'গোপন ভিডিও পিন দিয়ে লুকিয়ে রাখুন'),
-                        style: const TextStyle(fontSize: 12, color: Colors.white70),
+                            ? state.tr(
+                                'PIN protected • Tap to open',
+                                'পিন সুরক্ষিত • খুলতে ট্যাপ করুন',
+                              )
+                            : state.tr(
+                                'Hide private media behind a PIN',
+                                'গোপন ভিডিও পিন দিয়ে লুকিয়ে রাখুন',
+                              ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white70,
+                        ),
                       ),
                     ],
                   ),
@@ -79,8 +105,14 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   onPressed: () => Navigator.pushNamed(context, '/vault'),
                   child: Text(
-                    state.hasVaultPin ? state.tr('OPEN', 'খুলুন') : state.tr('SET PIN', 'পিন সেট'),
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                    state.hasVaultPin
+                        ? state.tr('OPEN', 'খুলুন')
+                        : state.tr('SET PIN', 'পিন সেট'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -115,20 +147,28 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF3B1D5E), Color(0xFF1F1F24)]),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF3B1D5E), Color(0xFF1F1F24)],
+              ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white10),
             ),
             child: Material(
               type: MaterialType.transparency,
               child: ListTile(
-                leading: const Icon(Icons.school_outlined, color: Color(0xFFC084FC)),
+                leading: const Icon(
+                  Icons.school_outlined,
+                  color: Color(0xFFC084FC),
+                ),
                 title: Text(
                   state.tr('How to download', 'কীভাবে ডাউনলোড করবেন'),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(
-                  state.tr('3-step guide for social apps & sites', 'সোশ্যাল অ্যাপ ও সাইটের জন্য ৩ ধাপের গাইড'),
+                  state.tr(
+                    '3-step guide for social apps & sites',
+                    'সোশ্যাল অ্যাপ ও সাইটের জন্য ৩ ধাপের গাইড',
+                  ),
                   style: const TextStyle(fontSize: 12, color: Colors.white70),
                 ),
                 trailing: const Icon(Icons.chevron_right),
@@ -153,7 +193,10 @@ class SettingsScreen extends StatelessWidget {
             Icons.data_saver_on,
             const Color(0xFF22C55E),
             state.tr('Data saver', 'কম ইন্টারনেট মোড'),
-            state.tr('Lower quality & lighter thumbnails on slow networks', 'স্লো ইন্টারনেটে কম ডাটা, দ্রুত লোড'),
+            state.tr(
+              'Lower quality & lighter thumbnails on slow networks',
+              'স্লো ইন্টারনেটে কম ডাটা, দ্রুত লোড',
+            ),
             state.dataSaver,
             (v) => state.setDataSaver(v),
           ),
@@ -170,7 +213,10 @@ class SettingsScreen extends StatelessWidget {
             Icons.play_circle_outline,
             const Color(0xFF8B5CF6),
             state.tr('Player', 'প্লেয়ার'),
-            state.tr('Resume, gestures, background & screen', 'রিজিউম, জেসচার, ব্যাকগ্রাউন্ড ও স্ক্রিন'),
+            state.tr(
+              'Resume, gestures, background & screen',
+              'রিজিউম, জেসচার, ব্যাকগ্রাউন্ড ও স্ক্রিন',
+            ),
             onTap: () => Navigator.pushNamed(context, '/player-settings'),
           ),
           _settingTile(
@@ -178,7 +224,10 @@ class SettingsScreen extends StatelessWidget {
             Icons.notifications_none,
             const Color(0xFFF59E0B),
             state.tr('Notifications', 'নোটিফিকেশন'),
-            state.tr('Download alerts & update notices', 'ডাউনলোড অ্যালার্ট ও আপডেট'),
+            state.tr(
+              'Download alerts & update notices',
+              'ডাউনলোড অ্যালার্ট ও আপডেট',
+            ),
             onTap: () => Navigator.pushNamed(context, '/notifications'),
           ),
           _settingTile(
@@ -208,7 +257,9 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => _pickRegion(context, state),
           ),
 
-          _sectionLabel(state.tr('SUBTITLES & CAPTIONS', 'সাবটাইটেল ও ক্যাপশন')),
+          _sectionLabel(
+            state.tr('SUBTITLES & CAPTIONS', 'সাবটাইটেল ও ক্যাপশন'),
+          ),
           _settingTile(
             context,
             Icons.translate,
@@ -222,7 +273,10 @@ class SettingsScreen extends StatelessWidget {
             Icons.subtitles_outlined,
             const Color(0xFF3B82F6),
             state.tr('Download subtitles', 'সাবটাইটেল ডাউনলোড'),
-            state.tr('Save caption tracks beside videos', 'ভিডিওর সাথে ক্যাপশন সেভ করুন'),
+            state.tr(
+              'Save caption tracks beside videos',
+              'ভিডিওর সাথে ক্যাপশন সেভ করুন',
+            ),
             state.downloadCaptions,
             (v) => state.setSubtitlePreferences(download: v),
           ),
@@ -231,7 +285,10 @@ class SettingsScreen extends StatelessWidget {
             Icons.closed_caption,
             const Color(0xFFC084FC),
             state.tr('Auto-show captions', 'অটো ক্যাপশন'),
-            state.tr('Turn subtitles on when playback starts', 'চালু হলেই ক্যাপশন দেখান'),
+            state.tr(
+              'Turn subtitles on when playback starts',
+              'চালু হলেই ক্যাপশন দেখান',
+            ),
             state.autoCaptions,
             (v) => state.setSubtitlePreferences(autoShow: v),
           ),
@@ -268,7 +325,10 @@ class SettingsScreen extends StatelessWidget {
             Icons.feedback_outlined,
             const Color(0xFF8B5CF6),
             state.tr('Send feedback', 'ফিডব্যাক পাঠান'),
-            state.tr('Report bugs or request features', 'বাগ রিপোর্ট বা ফিচার রিকোয়েস্ট'),
+            state.tr(
+              'Report bugs or request features',
+              'বাগ রিপোর্ট বা ফিচার রিকোয়েস্ট',
+            ),
             onTap: () => _sendFeedback(state),
           ),
           _settingTile(
@@ -284,7 +344,10 @@ class SettingsScreen extends StatelessWidget {
             Icons.info_outline,
             Colors.grey,
             state.tr('About RJ Vibe', 'RJ Vibe সম্পর্কে'),
-            state.tr('Video streaming & downloader', 'ভিডিও স্ট্রিমিং ও ডাউনলোডার'),
+            state.tr(
+              'Video streaming & downloader',
+              'ভিডিও স্ট্রিমিং ও ডাউনলোডার',
+            ),
             onTap: () => _showAbout(context, state),
           ),
           _settingTile(
@@ -346,7 +409,10 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 Container(
                   padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(9)),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
                   child: Icon(icon, color: color, size: 18),
                 ),
                 const Spacer(),
@@ -354,8 +420,14 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-            Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            Text(
+              subtitle,
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
           ],
         ),
       ),
@@ -382,11 +454,20 @@ class SettingsScreen extends StatelessWidget {
       child: ListTile(
         leading: Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Icon(icon, color: color, size: 20),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-        subtitle: Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: Colors.grey, fontSize: 11),
+        ),
         trailing: trailing ?? const Icon(Icons.chevron_right, size: 20),
         onTap: trailing != null ? null : onTap,
       ),
@@ -415,11 +496,20 @@ class SettingsScreen extends StatelessWidget {
         activeColor: const Color(0xFFEF4444),
         secondary: Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Icon(icon, color: color, size: 20),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-        subtitle: Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: Colors.grey, fontSize: 11),
+        ),
         onChanged: onChanged,
       ),
     );
@@ -495,7 +585,9 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator(color: Color(0xFFEF4444))),
+      builder: (_) => const Center(
+        child: CircularProgressIndicator(color: Color(0xFFEF4444)),
+      ),
     );
     String latest = '';
     String? apkUrl;
@@ -525,7 +617,9 @@ class SettingsScreen extends StatelessWidget {
     if (!context.mounted) return;
     Navigator.pop(context);
 
-    final isNewer = latest.replaceAll('v', '').isNotEmpty && latest.replaceAll('v', '') != appVersion;
+    final isNewer =
+        latest.replaceAll('v', '').isNotEmpty &&
+        latest.replaceAll('v', '') != appVersion;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -538,14 +632,14 @@ class SettingsScreen extends StatelessWidget {
                   'GitHub-এ পৌঁছানো যায়নি। ইনস্টলড ভার্সন: v$appVersion।',
                 )
               : latest.isEmpty
-                  ? state.tr(
-                      'No published release yet. Installed version: v$appVersion.',
-                      'এখনো কোনো রিলিজ প্রকাশ হয়নি। ইনস্টলড ভার্সন: v$appVersion।',
-                    )
-                  : state.tr(
-                      'Installed: v$appVersion\nLatest release: $latest${isNewer ? '\n\nA newer build is available.' : '\n\nYou are up to date.'}',
-                      'ইনস্টলড: v$appVersion\nসর্বশেষ রিলিজ: $latest${isNewer ? '\n\nনতুন বিল্ড পাওয়া গেছে।' : '\n\nআপনি আপডেটেড।'}',
-                    ),
+              ? state.tr(
+                  'No published release yet. Installed version: v$appVersion.',
+                  'এখনো কোনো রিলিজ প্রকাশ হয়নি। ইনস্টলড ভার্সন: v$appVersion।',
+                )
+              : state.tr(
+                  'Installed: v$appVersion\nLatest release: $latest${isNewer ? '\n\nA newer build is available.' : '\n\nYou are up to date.'}',
+                  'ইনস্টলড: v$appVersion\nসর্বশেষ রিলিজ: $latest${isNewer ? '\n\nনতুন বিল্ড পাওয়া গেছে।' : '\n\nআপনি আপডেটেড।'}',
+                ),
           style: const TextStyle(fontSize: 13),
         ),
         actions: [
@@ -557,20 +651,28 @@ class SettingsScreen extends StatelessWidget {
               },
               child: Text(
                 state.tr('Download & install', 'ডাউনলোড ও ইন্সটল করুন'),
-                style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Color(0xFFEF4444),
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final uri = Uri.parse('https://github.com/tanvirhossianr-creator/RJ-Vibe/releases');
+              final uri = Uri.parse(
+                'https://github.com/tanvirhossianr-creator/RJ-Vibe/releases',
+              );
               if (await canLaunchUrl(uri)) {
                 await launchUrl(uri, mode: LaunchMode.externalApplication);
               }
             },
             child: Text(state.tr('Open releases', 'রিলিজ খুলুন')),
           ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(state.tr('Close', 'বন্ধ'))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(state.tr('Close', 'বন্ধ')),
+          ),
         ],
       ),
     );
@@ -595,33 +697,33 @@ class SettingsScreen extends StatelessWidget {
         builder: (dctx, setDialogState) {
           dialogSetState = setDialogState;
           return AlertDialog(
-          backgroundColor: const Color(0xFF1F1F24),
-          title: Text(state.tr('Downloading update', 'আপডেট ডাউনলোড হচ্ছে')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              LinearProgressIndicator(
-                value: progress < 0 ? null : progress,
-                color: const Color(0xFFEF4444),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                progress < 0
-                    ? state.tr('Downloading…', 'ডাউনলোড হচ্ছে…')
-                    : '${(progress * 100).round()}%',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+            backgroundColor: const Color(0xFF1F1F24),
+            title: Text(state.tr('Downloading update', 'আপডেট ডাউনলোড হচ্ছে')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LinearProgressIndicator(
+                  value: progress < 0 ? null : progress,
+                  color: const Color(0xFFEF4444),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  progress < 0
+                      ? state.tr('Downloading…', 'ডাউনলোড হচ্ছে…')
+                      : '${(progress * 100).round()}%',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  cancelToken.cancel('Cancelled');
+                  Navigator.pop(dctx);
+                },
+                child: Text(state.tr('Cancel', 'বাতিল')),
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                cancelToken.cancel('Cancelled');
-                Navigator.pop(dctx);
-              },
-              child: Text(state.tr('Cancel', 'বাতিল')),
-            ),
-          ],
           );
         },
       ),
@@ -651,7 +753,10 @@ class SettingsScreen extends StatelessWidget {
     if (!downloaded) {
       showAppSnackBar(
         context,
-        state.tr('Update download failed. Try again from the releases page.', 'আপডেট ডাউনলোড ব্যর্থ। রিলিজ পেজ থেকে আবার চেষ্টা করুন।'),
+        state.tr(
+          'Update download failed. Try again from the releases page.',
+          'আপডেট ডাউনলোড ব্যর্থ। রিলিজ পেজ থেকে আবার চেষ্টা করুন।',
+        ),
         isError: true,
       );
       return;
@@ -659,7 +764,8 @@ class SettingsScreen extends StatelessWidget {
 
     var ok = false;
     try {
-      ok = await const MethodChannel('rjvibe/update')
+      ok =
+          await const MethodChannel('rjvibe/update')
               .invokeMethod<bool>('installApk', {'path': file.path}) ??
           false;
     } catch (_) {
@@ -668,10 +774,15 @@ class SettingsScreen extends StatelessWidget {
     if (!ok && context.mounted) {
       showAppSnackBar(
         context,
-        state.tr('Could not open the installer. Opening the releases page…', 'ইন্সটলার খোলা যায়নি। রিলিজ পেজ খোলা হচ্ছে…'),
+        state.tr(
+          'Could not open the installer. Opening the releases page…',
+          'ইন্সটলার খোলা যায়নি। রিলিজ পেজ খোলা হচ্ছে…',
+        ),
         isError: true,
       );
-      final uri = Uri.parse('https://github.com/tanvirhossianr-creator/RJ-Vibe/releases');
+      final uri = Uri.parse(
+        'https://github.com/tanvirhossianr-creator/RJ-Vibe/releases',
+      );
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
@@ -688,13 +799,17 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _shareApp(BuildContext context, AppState state) async {
-    const text = 'RJ Vibe — stream & download videos from any site. '
+    const text =
+        'RJ Vibe — stream & download videos from any site. '
         'https://github.com/tanvirhossianr-creator/RJ-Vibe';
     await Clipboard.setData(const ClipboardData(text: text));
     if (!context.mounted) return;
     showAppSnackBar(
       context,
-      state.tr('Invite link copied — paste it in WhatsApp or Messenger.', 'ইনভাইট লিংক কপি হয়েছে — WhatsApp-এ পেস্ট করুন।'),
+      state.tr(
+        'Invite link copied — paste it in WhatsApp or Messenger.',
+        'ইনভাইট লিংক কপি হয়েছে — WhatsApp-এ পেস্ট করুন।',
+      ),
     );
   }
 
@@ -707,8 +822,15 @@ class SettingsScreen extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: const Color(0xFFEF4444), borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
             ),
             const SizedBox(width: 8),
             const Text('RJ Vibe'),
@@ -722,7 +844,10 @@ class SettingsScreen extends StatelessWidget {
           style: const TextStyle(fontSize: 13),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(state.tr('Close', 'বন্ধ'))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(state.tr('Close', 'বন্ধ')),
+          ),
         ],
       ),
     );

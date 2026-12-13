@@ -4,7 +4,9 @@ import 'package:rj_vibe/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('RJVibeApp renders splash screen and transitions cleanly', (WidgetTester tester) async {
+  testWidgets('RJVibeApp renders splash screen and transitions cleanly', (
+    WidgetTester tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const RJVibeApp());
     expect(find.text('RJ Vibe'), findsOneWidget);

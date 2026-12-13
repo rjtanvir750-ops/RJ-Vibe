@@ -9,7 +9,6 @@ import 'models/app_models.dart';
 import 'widgets/download_sheet.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/overlay_player.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
@@ -106,12 +105,11 @@ class _RJVibeAppState extends State<RJVibeApp> with WidgetsBindingObserver {
             if (media.isNotEmpty) _handleSharedMedia(media);
           })
           .catchError((Object _) {});
-      _shareSub = ReceiveSharingIntent.instance.getMediaStream().listen(
-        (media) {
-          if (media.isNotEmpty) _handleSharedMedia(media);
-        },
-        onError: (Object _) {},
-      );
+      _shareSub = ReceiveSharingIntent.instance.getMediaStream().listen((
+        media,
+      ) {
+        if (media.isNotEmpty) _handleSharedMedia(media);
+      }, onError: (Object _) {});
     } catch (_) {}
   }
 
@@ -173,9 +171,8 @@ class _RJVibeAppState extends State<RJVibeApp> with WidgetsBindingObserver {
             surfaceContainer: Color(0xFF1F1F24),
             onSurface: Colors.white,
           ),
-          textTheme: GoogleFonts.plusJakartaSansTextTheme(
-            ThemeData.dark().textTheme,
-          ),
+          // System font: no runtime font download on launch.
+          textTheme: ThemeData.dark().textTheme,
           useMaterial3: true,
         ),
         initialRoute: '/',
@@ -201,9 +198,14 @@ class _RJVibeAppState extends State<RJVibeApp> with WidgetsBindingObserver {
   }
 }
 
-class MainNavigationShell extends StatelessWidget {
+class MainNavigationShell extends StatefulWidget {
   const MainNavigationShell({super.key});
 
+  @override
+  State<MainNavigationShell> createState() => _MainNavigationShellState();
+}
+
+class _MainNavigationShellState extends State<MainNavigationShell> {
   static const List<Widget> _screens = [
     HomeScreen(),
     DownloadsScreen(),
@@ -211,17 +213,28 @@ class MainNavigationShell extends StatelessWidget {
     SettingsScreen(),
   ];
 
+  /// Tabs are built the first time they are opened. Building all four up
+  /// front made the app feel heavy right after launch.
+  final Set<int> _builtTabs = <int>{0};
+
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
     final selectedIndex = state.currentTabIndex;
+    _builtTabs.add(selectedIndex);
 
     return Scaffold(
       body: Stack(
         children: [
           IndexedStack(
             index: selectedIndex,
-            children: _screens,
+            children: [
+              for (var i = 0; i < _screens.length; i++)
+                if (_builtTabs.contains(i))
+                  _screens[i]
+                else
+                  const SizedBox.shrink(),
+            ],
           ),
           if (state.hasMiniPlayer)
             Positioned(
@@ -249,7 +262,12 @@ class MainNavigationShell extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _navItem(state, Icons.home_rounded, state.tr('Home', 'হোম'), 0),
+                  _navItem(
+                    state,
+                    Icons.home_rounded,
+                    state.tr('Home', 'হোম'),
+                    0,
+                  ),
                   _navItem(
                     state,
                     Icons.download_rounded,
@@ -257,8 +275,18 @@ class MainNavigationShell extends StatelessWidget {
                     1,
                     badgeCount: state.activeDownloadCount,
                   ),
-                  _navItem(state, Icons.public_rounded, state.tr('Browser', 'ব্রাউজার'), 2),
-                  _navItem(state, Icons.settings_rounded, state.tr('Settings', 'সেটিংস'), 3),
+                  _navItem(
+                    state,
+                    Icons.public_rounded,
+                    state.tr('Browser', 'ব্রাউজার'),
+                    2,
+                  ),
+                  _navItem(
+                    state,
+                    Icons.settings_rounded,
+                    state.tr('Settings', 'সেটিংস'),
+                    3,
+                  ),
                 ],
               ),
             ),
@@ -290,13 +318,19 @@ class MainNavigationShell extends StatelessWidget {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, color: isSelected ? const Color(0xFFEF4444) : Colors.grey, size: 22),
+                Icon(
+                  icon,
+                  color: isSelected ? const Color(0xFFEF4444) : Colors.grey,
+                  size: 22,
+                ),
                 Text(
                   label,
                   style: TextStyle(
                     fontSize: 10,
                     color: isSelected ? Colors.white : Colors.grey,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                   ),
                 ),
               ],
@@ -307,10 +341,17 @@ class MainNavigationShell extends StatelessWidget {
                 right: -6,
                 child: Container(
                   padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFEF4444),
+                    shape: BoxShape.circle,
+                  ),
                   child: Text(
                     '$badgeCount',
-                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: const TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),

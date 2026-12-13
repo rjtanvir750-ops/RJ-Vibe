@@ -36,7 +36,9 @@ class HlsDownloader {
     }
 
     if (playlist.contains('#EXT-X-KEY') && !playlist.contains('METHOD=NONE')) {
-      throw Exception('This HLS stream is encrypted (AES/DRM) and cannot be saved.');
+      throw Exception(
+        'This HLS stream is encrypted (AES/DRM) and cannot be saved.',
+      );
     }
 
     final lines = const LineSplitter().convert(playlist);
@@ -51,7 +53,8 @@ class HlsDownloader {
       if (line.isEmpty) continue;
       if (line.startsWith('#EXT-X-MAP:')) {
         final match = RegExp(r'URI="([^"]+)"').firstMatch(line);
-        if (match != null) initSegments.add(mediaUri.resolve(match.group(1)!).toString());
+        if (match != null)
+          initSegments.add(mediaUri.resolve(match.group(1)!).toString());
       } else if (line.startsWith('#EXTINF:')) {
         final value = line.substring(8).split(',').first;
         pendingDuration = double.tryParse(value) ?? 0;
@@ -87,19 +90,26 @@ class HlsDownloader {
           cancelled = true;
           break;
         }
-        final bytes = await _fetchBytes(segmentUrl, referer: mediaUri.toString());
+        final bytes = await _fetchBytes(
+          segmentUrl,
+          referer: mediaUri.toString(),
+        );
         sink.add(bytes);
         received += bytes.length;
         downloadedDuration += index < durations.length ? durations[index] : 0;
         index++;
-        final fraction = totalDuration > 0 ? (downloadedDuration / totalDuration).clamp(0.0, 1.0) : 0.0;
+        final fraction = totalDuration > 0
+            ? (downloadedDuration / totalDuration).clamp(0.0, 1.0)
+            : 0.0;
         final estimate = fraction > 0.02 ? (received / fraction).round() : 0;
         onProgress(received, estimate);
         if (bytesPerSecond > 0) {
           final expectedMs = (received * 1000) ~/ bytesPerSecond;
           final elapsedMs = stopwatch.elapsedMilliseconds;
           if (expectedMs > elapsedMs) {
-            await Future.delayed(Duration(milliseconds: expectedMs - elapsedMs));
+            await Future.delayed(
+              Duration(milliseconds: expectedMs - elapsedMs),
+            );
           }
         }
       }
@@ -156,7 +166,8 @@ class HlsDownloader {
       final match = RegExp(r'BANDWIDTH=(\d+)').firstMatch(line);
       final bandwidth = int.tryParse(match?.group(1) ?? '') ?? 0;
       var j = i + 1;
-      while (j < lines.length && (lines[j].trim().isEmpty || lines[j].trim().startsWith('#'))) {
+      while (j < lines.length &&
+          (lines[j].trim().isEmpty || lines[j].trim().startsWith('#'))) {
         j++;
       }
       if (j < lines.length && bandwidth >= bestBandwidth) {

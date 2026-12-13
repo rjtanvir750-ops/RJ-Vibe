@@ -39,7 +39,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
     if (url.isEmpty) {
       showAppSnackBar(
         context,
-        state.tr('Paste a playlist link first.', 'আগে প্লেলিস্ট লিংক পেস্ট করুন।'),
+        state.tr(
+          'Paste a playlist link first.',
+          'আগে প্লেলিস্ট লিংক পেস্ট করুন।',
+        ),
         isError: true,
       );
       return;
@@ -112,7 +115,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
     final offline = state.downloads
-        .where((d) => d.status == DownloadStatus.completed && _isVideoFormat(d.format))
+        .where(
+          (d) =>
+              d.status == DownloadStatus.completed && _isVideoFormat(d.format),
+        )
         .toList();
 
     return Scaffold(
@@ -153,7 +159,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   icon: Icons.playlist_play_rounded,
                   color: const Color(0xFFF87171),
                   title: state.tr('Videos Playlist', 'ভিডিও প্লেলিস্ট'),
-                  subtitle: state.tr('Queue & play video lists', 'ভিডিও লিস্ট কিউ ও প্লে'),
+                  subtitle: state.tr(
+                    'Queue & play video lists',
+                    'ভিডিও লিস্ট কিউ ও প্লে',
+                  ),
                   highlight: true,
                   onTap: () => _scrollToPlaylist(audio: false),
                 ),
@@ -165,7 +174,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   icon: Icons.queue_music_rounded,
                   color: const Color(0xFFA78BFA),
                   title: state.tr('Music Playlist', 'মিউজিক প্লেলিস্ট'),
-                  subtitle: state.tr('Audio only downloads', 'শুধু অডিও ডাউনলোড'),
+                  subtitle: state.tr(
+                    'Audio only downloads',
+                    'শুধু অডিও ডাউনলোড',
+                  ),
                   onTap: () => _scrollToPlaylist(audio: true),
                 ),
               ),
@@ -180,7 +192,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   icon: Icons.checklist_rounded,
                   color: const Color(0xFF38BDF8),
                   title: state.tr('Bulk Download', 'বাল্ক ডাউনলোড'),
-                  subtitle: state.tr('Multi-link batch saver', 'একসাথে অনেক লিংক'),
+                  subtitle: state.tr(
+                    'Multi-link batch saver',
+                    'একসাথে অনেক লিংক',
+                  ),
                   onTap: () => _openBulkSheet(context, state),
                 ),
               ),
@@ -191,7 +206,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   icon: Icons.download_for_offline_rounded,
                   color: const Color(0xFFFBBF24),
                   title: state.tr('.torrent Download', '.টরেন্ট ডাউনলোড'),
-                  subtitle: state.tr('Magnet & .torrent files', 'ম্যাগনেট ও টরেন্ট ফাইল'),
+                  subtitle: state.tr(
+                    'Magnet & .torrent files',
+                    'ম্যাগনেট ও টরেন্ট ফাইল',
+                  ),
                   onTap: () => _openTorrentSheet(context, state),
                 ),
               ),
@@ -206,10 +224,15 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   icon: Icons.audio_file_rounded,
                   color: const Color(0xFF34D399),
                   title: state.tr('Video to Audio', 'ভিডিও থেকে অডিও'),
-                  subtitle: state.tr('MP3 / M4A from downloads', 'ডাউনলোড থেকে MP3 / M4A'),
+                  subtitle: state.tr(
+                    'MP3 / M4A from downloads',
+                    'ডাউনলোড থেকে MP3 / M4A',
+                  ),
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const _AudioExtractScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const _AudioExtractScreen(),
+                    ),
                   ),
                 ),
               ),
@@ -248,14 +271,26 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     Expanded(
                       child: Text(
                         _audioMode
-                            ? state.tr('Download Music Playlist', 'মিউজিক প্লেলিস্ট ডাউনলোড')
-                            : state.tr('Download Videos Playlist', 'ভিডিও প্লেলিস্ট ডাউনলোড'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ? state.tr(
+                                'Download Music Playlist',
+                                'মিউজিক প্লেলিস্ট ডাউনলোড',
+                              )
+                            : state.tr(
+                                'Download Videos Playlist',
+                                'ভিডিও প্লেলিস্ট ডাউনলোড',
+                              ),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     if (_audioMode)
                       Chip(
-                        label: Text(state.tr('Audio', 'অডিও'), style: const TextStyle(fontSize: 11)),
+                        label: Text(
+                          state.tr('Audio', 'অডিও'),
+                          style: const TextStyle(fontSize: 11),
+                        ),
                         backgroundColor: const Color(0xFF27272E),
                       ),
                   ],
@@ -318,7 +353,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   const SizedBox(height: 10),
                   Text(
                     _playlistError!,
-                    style: const TextStyle(color: Color(0xFFF87171), fontSize: 12),
+                    style: const TextStyle(
+                      color: Color(0xFFF87171),
+                      fontSize: 12,
+                    ),
                   ),
                 ],
                 if (_playlist.isNotEmpty) ...[
@@ -328,13 +366,19 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       Expanded(
                         child: Text(
                           '${_playlist.length} ${state.tr('items', 'টি আইটেম')}',
-                          style: const TextStyle(color: Colors.grey, fontSize: 12),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                       if (_batchRunning)
                         Text(
                           '$_batchDone/${_playlist.length}',
-                          style: const TextStyle(color: Colors.grey, fontSize: 12),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
                         ),
                     ],
                   ),
@@ -342,11 +386,16 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: _batchRunning ? null : () => _downloadPlaylist(state),
+                      onPressed: _batchRunning
+                          ? null
+                          : () => _downloadPlaylist(state),
                       icon: const Icon(Icons.download_rounded, size: 18),
                       label: Text(
                         _batchRunning
-                            ? state.tr('Adding to queue...', 'কিউতে যোগ হচ্ছে...')
+                            ? state.tr(
+                                'Adding to queue...',
+                                'কিউতে যোগ হচ্ছে...',
+                              )
                             : state.tr('Download all', 'সব ডাউনলোড'),
                       ),
                       style: ElevatedButton.styleFrom(
@@ -367,7 +416,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Column(
-                children: _playlist.take(30).map((e) => _playlistTile(e)).toList(),
+                children: _playlist
+                    .take(30)
+                    .map((e) => _playlistTile(e))
+                    .toList(),
               ),
             ),
 
@@ -379,32 +431,44 @@ class _ToolsScreenState extends State<ToolsScreen> {
           const SizedBox(height: 8),
           if (offline.isEmpty)
             Text(
-              state.tr('No downloaded files yet', 'এখনো কোনো ডাউনলোড করা ফাইল নেই'),
+              state.tr(
+                'No downloaded files yet',
+                'এখনো কোনো ডাউনলোড করা ফাইল নেই',
+              ),
               style: const TextStyle(color: Colors.grey, fontSize: 13),
             )
           else
-            ...offline.take(20).map(
-              (t) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.play_circle_outline, color: Color(0xFFEF4444)),
-                title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  '${t.format} • ${formatBytes(t.totalBytes)}',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onTap: () => Navigator.pushNamed(
-                  context,
-                  '/player',
-                  arguments: PlayerRouteArgs(
-                    title: t.title,
-                    url: t.filePath,
-                    thumbnailAsset: t.thumbnailAsset,
-                    durationSec: t.durationSec,
-                    isLocalFile: true,
+            ...offline
+                .take(20)
+                .map(
+                  (t) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.play_circle_outline,
+                      color: Color(0xFFEF4444),
+                    ),
+                    title: Text(
+                      t.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '${t.format} • ${formatBytes(t.totalBytes)}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      '/player',
+                      arguments: PlayerRouteArgs(
+                        title: t.title,
+                        url: t.filePath,
+                        thumbnailAsset: t.thumbnailAsset,
+                        durationSec: t.durationSec,
+                        isLocalFile: true,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
 
           const SizedBox(height: 24),
           Text(
@@ -474,11 +538,17 @@ class _ToolsScreenState extends State<ToolsScreen> {
               : Image.network(
                   e.thumbnailUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (c, err, st) => Container(color: const Color(0xFF27272E)),
+                  errorBuilder: (c, err, st) =>
+                      Container(color: const Color(0xFF27272E)),
                 ),
         ),
       ),
-      title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+      title: Text(
+        e.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 13),
+      ),
       subtitle: Text(
         [
           if (e.uploader.isNotEmpty) e.uploader,
@@ -486,10 +556,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
         ].join(' • '),
         style: const TextStyle(fontSize: 11, color: Colors.grey),
       ),
-      trailing: Icon(
-        Icons.play_arrow_rounded,
-        color: Colors.grey.shade400,
-      ),
+      trailing: Icon(Icons.play_arrow_rounded, color: Colors.grey.shade400),
       onTap: () => Navigator.pushNamed(
         context,
         '/player',
@@ -536,11 +603,21 @@ class _ToolsScreenState extends State<ToolsScreen> {
               child: Icon(icon, size: 20, color: Colors.black),
             ),
             const SizedBox(height: 12),
-            Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 3),
             Text(
               subtitle,
-              style: const TextStyle(fontSize: 11.5, color: Colors.grey, height: 1.2),
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Colors.grey,
+                height: 1.2,
+              ),
             ),
           ],
         ),
@@ -576,7 +653,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
               label,
               textAlign: TextAlign.center,
               maxLines: 2,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -780,7 +860,8 @@ class _TorrentSheetState extends State<_TorrentSheet> {
         final torrentDir = Directory('${dir.path}/torrents');
         await torrentDir.create(recursive: true);
         final name = value.split('/').last.split('?').first;
-        final path = '${torrentDir.path}/${name.isEmpty ? 'file.torrent' : name}';
+        final path =
+            '${torrentDir.path}/${name.isEmpty ? 'file.torrent' : name}';
         await Dio().download(value, path);
         await OpenFilex.open(path, type: 'application/x-bittorrent');
       } else {
@@ -915,13 +996,17 @@ class _AudioExtractScreenState extends State<_AudioExtractScreen> {
                     onChanged: _busy
                         ? null
                         : (v) => setState(() {
-                              if (v == true) {
-                                _selected.add(t.id);
-                              } else {
-                                _selected.remove(t.id);
-                              }
-                            }),
-                    title: Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                            if (v == true) {
+                              _selected.add(t.id);
+                            } else {
+                              _selected.remove(t.id);
+                            }
+                          }),
+                    title: Text(
+                      t.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Text(
                       '${t.format} • ${formatBytes(t.totalBytes)}',
                       style: const TextStyle(fontSize: 12),
@@ -936,7 +1021,9 @@ class _AudioExtractScreenState extends State<_AudioExtractScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: ElevatedButton.icon(
-                  onPressed: _busy || _selected.isEmpty ? null : () => _convert(state),
+                  onPressed: _busy || _selected.isEmpty
+                      ? null
+                      : () => _convert(state),
                   icon: _busy
                       ? const SizedBox(
                           height: 16,
@@ -998,8 +1085,9 @@ class _TrimScreenState extends State<_TrimScreen> {
     final completed = state.downloads
         .where((d) => d.status == DownloadStatus.completed)
         .toList();
-    final selectedMatches =
-        completed.where((d) => d.id == _selectedId).toList();
+    final selectedMatches = completed
+        .where((d) => d.id == _selectedId)
+        .toList();
     final selected = selectedMatches.isEmpty ? null : selectedMatches.first;
 
     return Scaffold(
@@ -1028,8 +1116,15 @@ class _TrimScreenState extends State<_TrimScreen> {
                   ListTile(
                     selected: t.id == _selectedId,
                     leading: const Icon(Icons.movie_rounded),
-                    title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(t.format, style: const TextStyle(fontSize: 12)),
+                    title: Text(
+                      t.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      t.format,
+                      style: const TextStyle(fontSize: 12),
+                    ),
                     onTap: () => setState(() => _selectedId = t.id),
                   ),
                 if (selected != null) ...[
@@ -1054,7 +1149,10 @@ class _TrimScreenState extends State<_TrimScreen> {
                       showAppSnackBar(
                         context,
                         out != null
-                            ? state.tr('Trimmed successfully.', 'সফলভাবে ট্রিম হয়েছে।')
+                            ? state.tr(
+                                'Trimmed successfully.',
+                                'সফলভাবে ট্রিম হয়েছে।',
+                              )
                             : state.tr('Trim failed.', 'ট্রিম হয়নি।'),
                         isError: out == null,
                       );
@@ -1120,19 +1218,15 @@ class _TrimPanelState extends State<_TrimPanel> {
             min: 0,
             max: max,
             activeColor: const Color(0xFFEF4444),
-            onChanged: widget.busy
-                ? null
-                : (v) => setState(() => _range = v),
+            onChanged: widget.busy ? null : (v) => setState(() => _range = v),
           ),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: widget.busy
                   ? null
-                  : () => widget.onTrim(
-                        _range.start.round(),
-                        _range.end.round(),
-                      ),
+                  : () =>
+                        widget.onTrim(_range.start.round(), _range.end.round()),
               icon: const Icon(Icons.content_cut_rounded, size: 18),
               label: Text(widget.state.tr('Cut this range', 'এই অংশ কাটুন')),
               style: ElevatedButton.styleFrom(

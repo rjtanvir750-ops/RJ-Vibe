@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
+
 import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
@@ -50,12 +51,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       context: context,
       builder: (dctx) => AlertDialog(
         backgroundColor: const Color(0xFF1F1F24),
-        title: Text(state.tr('Add a link to download', 'ডাউনলোডের লিংক যোগ করুন')),
+        title: Text(
+          state.tr('Add a link to download', 'ডাউনলোডের লিংক যোগ করুন'),
+        ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: state.tr('Paste a video or page link...', 'ভিডিও বা পেজের লিংক পেস্ট করুন...'),
+            hintText: state.tr(
+              'Paste a video or page link...',
+              'ভিডিও বা পেজের লিংক পেস্ট করুন...',
+            ),
             prefixIcon: const Icon(Icons.link, color: Color(0xFFEF4444)),
           ),
           onSubmitted: (_) => Navigator.pop(dctx, true),
@@ -67,7 +73,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dctx, true),
-            child: Text(state.tr('Download', 'ডাউনলোড'), style: const TextStyle(color: Color(0xFFEF4444))),
+            child: Text(
+              state.tr('Download', 'ডাউনলোড'),
+              style: const TextStyle(color: Color(0xFFEF4444)),
+            ),
           ),
         ],
       ),
@@ -85,7 +94,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final visibleDownloads = state.downloads.where((d) {
       if (d.isPrivate) return false;
       if (_filter == 'active') {
-        return d.status == DownloadStatus.downloading || d.status == DownloadStatus.queued;
+        return d.status == DownloadStatus.downloading ||
+            d.status == DownloadStatus.queued;
       }
       if (_filter == 'completed') {
         return d.status == DownloadStatus.completed;
@@ -126,7 +136,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           icon: const Icon(Icons.add, color: Colors.white),
           label: Text(
             state.tr('Add', 'যোগ করুন'),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),
@@ -134,16 +147,24 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
         children: [
           Text(
-            state.tr('Offline videos, music & saved items', 'অফলাইন ভিডিও, মিউজিক ও সেভ করা আইটেম'),
+            state.tr(
+              'Offline videos, music & saved items',
+              'অফলাইন ভিডিও, মিউজিক ও সেভ করা আইটেম',
+            ),
             style: const TextStyle(color: Colors.grey, fontSize: 13),
           ),
           const SizedBox(height: 14),
           _myFilesCard(
             context,
             icon: Icons.bookmark_outline,
-            gradient: const LinearGradient(colors: [Color(0xFFEF4444), Color(0xFFEC4899)]),
+            gradient: const LinearGradient(
+              colors: [Color(0xFFEF4444), Color(0xFFEC4899)],
+            ),
             title: state.tr('Watch later', 'পরে দেখুন'),
-            subtitle: state.tr('Saved videos to watch anytime', 'যেকোনো সময় দেখার জন্য সেভ করা ভিডিও'),
+            subtitle: state.tr(
+              'Saved videos to watch anytime',
+              'যেকোনো সময় দেখার জন্য সেভ করা ভিডিও',
+            ),
             onTap: () => setState(() => _filter = 'watch_later'),
           ),
           _myFilesCard(
@@ -151,7 +172,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             icon: Icons.history,
             color: const Color(0xFF3A151C),
             title: state.tr('Watch History', 'দেখার ইতিহাস'),
-            subtitle: state.tr('Recently watched videos & resume points', 'সাম্প্রতিক দেখা ভিডিও ও resume পয়েন্ট'),
+            subtitle: state.tr(
+              'Recently watched videos & resume points',
+              'সাম্প্রতিক দেখা ভিডিও ও resume পয়েন্ট',
+            ),
             onTap: () => setState(() => _filter = 'history'),
           ),
 
@@ -171,11 +195,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   children: [
                     Text(
                       '${state.tr('Storage Used', 'ব্যবহৃত স্টোরেজ')}: ${formatBytes(usedBytes)} / 64 GB',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     Text(
                       '${(pct * 100).toStringAsFixed(1)}%',
-                      style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Color(0xFFEF4444),
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
@@ -198,11 +228,20 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   controller: _urlController,
                   onSubmitted: (_) => _triggerQuickUrlDownload(context),
                   decoration: InputDecoration(
-                    hintText: state.tr('Paste direct .mp4 / .mp3 URL...', 'সরাসরি .mp4 / .mp3 লিংক দিন...'),
-                    prefixIcon: const Icon(Icons.link, color: Color(0xFFEF4444)),
+                    hintText: state.tr(
+                      'Paste direct .mp4 / .mp3 URL...',
+                      'সরাসরি .mp4 / .mp3 লিংক দিন...',
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.link,
+                      color: Color(0xFFEF4444),
+                    ),
                     filled: true,
                     fillColor: const Color(0xFF1F1F24),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
@@ -216,10 +255,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFEF4444),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   onPressed: () => _triggerQuickUrlDownload(context),
-                  child: const Icon(Icons.download_rounded, color: Colors.white),
+                  child: const Icon(
+                    Icons.download_rounded,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -237,9 +281,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 const SizedBox(width: 8),
                 _filterChip('completed', state.tr('Completed', 'সম্পন্ন')),
                 const SizedBox(width: 8),
-                _filterChip('watch_later', '${state.tr('Watch Later', 'পরে দেখুন')} (${state.watchLater.length})'),
+                _filterChip(
+                  'watch_later',
+                  '${state.tr('Watch Later', 'পরে দেখুন')} (${state.watchLater.length})',
+                ),
                 const SizedBox(width: 8),
-                _filterChip('history', '${state.tr('History', 'ইতিহাস')} (${state.watchHistory.length})'),
+                _filterChip(
+                  'history',
+                  '${state.tr('History', 'ইতিহাস')} (${state.watchHistory.length})',
+                ),
               ],
             ),
           ),
@@ -247,10 +297,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
           if (_filter == 'history') ...[
             if (state.watchHistory.isEmpty)
-              _emptyBox(state.tr(
-                'No watch history yet. Videos you play will appear here with resume points.',
-                'এখনো কোনো দেখার ইতিহাস নেই। ভিডিও চালালে resume পয়েন্টসহ এখানে আসবে।',
-              ))
+              _emptyBox(
+                state.tr(
+                  'No watch history yet. Videos you play will appear here with resume points.',
+                  'এখনো কোনো দেখার ইতিহাস নেই। ভিডিও চালালে resume পয়েন্টসহ এখানে আসবে।',
+                ),
+              )
             else
               ...state.watchHistory.map((item) {
                 final posMs = state.playbackPositionFor(item.url);
@@ -266,12 +318,31 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   child: ListTile(
                     leading: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(item.thumbnailAsset, width: 64, height: 44, fit: BoxFit.cover),
+                      child: Image.asset(
+                        item.thumbnailAsset,
+                        width: 64,
+                        height: 44,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                    title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    subtitle: Text(parts.join(' • '), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    title: Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      parts.join(' • '),
+                      style: const TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.grey),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.grey,
+                      ),
                       onPressed: () => state.removeWatchHistory(item.url),
                     ),
                     onTap: () => Navigator.pushNamed(
@@ -290,34 +361,60 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               }),
           ] else if (_filter == 'watch_later') ...[
             if (state.watchLater.isEmpty)
-              _emptyBox(state.tr('No saved Watch Later videos yet.', 'Watch Later-এ এখনো কিছু সেভ করা হয়নি।'))
+              _emptyBox(
+                state.tr(
+                  'No saved Watch Later videos yet.',
+                  'Watch Later-এ এখনো কিছু সেভ করা হয়নি।',
+                ),
+              )
             else
-              ...state.watchLater.map((item) => Card(
-                    color: const Color(0xFF1F1F24),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ListTile(
-                      leading: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.asset(item.thumbnailAsset, width: 64, height: 44, fit: BoxFit.cover),
-                      ),
-                      title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                      subtitle: Text('${formatDuration(item.durationSec)} • ${item.savedAt}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.grey),
-                        onPressed: () => state.removeWatchLater(item.id),
-                      ),
-                      onTap: () => Navigator.pushNamed(
-                        context,
-                        '/player',
-                        arguments: PlayerRouteArgs(
-                          title: item.title,
-                          url: item.url,
-                          thumbnailAsset: item.thumbnailAsset,
-                          durationSec: item.durationSec,
-                        ),
+              ...state.watchLater.map(
+                (item) => Card(
+                  color: const Color(0xFF1F1F24),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        item.thumbnailAsset,
+                        width: 64,
+                        height: 44,
+                        fit: BoxFit.cover,
                       ),
                     ),
-                  )),
+                    title: Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${formatDuration(item.durationSec)} • ${item.savedAt}',
+                      style: const TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.grey,
+                      ),
+                      onPressed: () => state.removeWatchLater(item.id),
+                    ),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      '/player',
+                      arguments: PlayerRouteArgs(
+                        title: item.title,
+                        url: item.url,
+                        thumbnailAsset: item.thumbnailAsset,
+                        durationSec: item.durationSec,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ] else if (visibleDownloads.isEmpty) ...[
             _emptyBox(
               state.tr(
@@ -326,7 +423,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               ),
             ),
           ] else ...[
-            ...visibleDownloads.map((task) => _buildDownloadCard(context, state, task)),
+            ...visibleDownloads.map(
+              (task) => _buildDownloadCard(context, state, task),
+            ),
           ],
         ],
       ),
@@ -363,7 +462,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   height: 46,
                   decoration: BoxDecoration(
                     gradient: gradient,
-                    color: gradient == null ? (color ?? const Color(0xFF23232B)) : null,
+                    color: gradient == null
+                        ? (color ?? const Color(0xFF23232B))
+                        : null,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, color: Colors.white, size: 22),
@@ -373,9 +474,21 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -386,7 +499,11 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     color: Color(0xFF23232B),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.chevron_right, color: Color(0xFFEF4444), size: 18),
+                  child: const Icon(
+                    Icons.chevron_right,
+                    color: Color(0xFFEF4444),
+                    size: 18,
+                  ),
                 ),
               ],
             ),
@@ -403,7 +520,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       selected: selected,
       selectedColor: const Color(0xFFEF4444),
       backgroundColor: const Color(0xFF1F1F24),
-      labelStyle: TextStyle(color: selected ? Colors.white : Colors.white70, fontWeight: FontWeight.w600),
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : Colors.white70,
+        fontWeight: FontWeight.w600,
+      ),
       onSelected: (_) => setState(() => _filter = id),
     );
   }
@@ -416,15 +536,25 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Center(
-        child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+        child: Text(
+          msg,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.grey, fontSize: 13),
+        ),
       ),
     );
   }
 
-  Widget _buildDownloadCard(BuildContext context, AppState state, DownloadTask task) {
+  Widget _buildDownloadCard(
+    BuildContext context,
+    AppState state,
+    DownloadTask task,
+  ) {
     final isRunning = task.status == DownloadStatus.downloading;
     final isDone = task.status == DownloadStatus.completed;
-    final sizeLabel = task.totalBytes > 0 ? formatBytes(task.totalBytes) : formatBytes(task.downloadedBytes);
+    final sizeLabel = task.totalBytes > 0
+        ? formatBytes(task.totalBytes)
+        : formatBytes(task.downloadedBytes);
 
     return Card(
       color: const Color(0xFF1F1F24),
@@ -439,12 +569,21 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.asset(task.thumbnailAsset, width: 64, height: 46, fit: BoxFit.cover),
+                    child: Image.asset(
+                      task.thumbnailAsset,
+                      width: 64,
+                      height: 46,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                   const CircleAvatar(
                     radius: 13,
                     backgroundColor: Colors.black54,
-                    child: Icon(Icons.play_arrow, color: Color(0xFFEF4444), size: 18),
+                    child: Icon(
+                      Icons.play_arrow,
+                      color: Color(0xFFEF4444),
+                      size: 18,
+                    ),
                   ),
                 ],
               ),
@@ -452,14 +591,19 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 task.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
               subtitle: Text(
                 isRunning
                     ? '${(task.progress * 100).toStringAsFixed(0)}% • $sizeLabel • ${task.format}'
                     : '${task.quality} • ${task.format} • $sizeLabel • ${task.status.name}',
                 style: TextStyle(
-                  color: task.status == DownloadStatus.failed ? Colors.orangeAccent : Colors.grey,
+                  color: task.status == DownloadStatus.failed
+                      ? Colors.orangeAccent
+                      : Colors.grey,
                   fontSize: 12,
                 ),
               ),
@@ -484,14 +628,23 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     await state.retryDownload(task.id);
                   } else if (action == 'vault') {
                     state.togglePrivateVault(task.id);
-                    showAppSnackBar(context, state.tr('Moved to Private Vault', 'প্রাইভেট ভল্টে সরানো হয়েছে'));
+                    showAppSnackBar(
+                      context,
+                      state.tr(
+                        'Moved to Private Vault',
+                        'প্রাইভেট ভল্টে সরানো হয়েছে',
+                      ),
+                    );
                   } else if (action == 'open') {
                     final file = File(task.filePath);
                     if (!await file.exists()) {
                       if (context.mounted) {
                         showAppSnackBar(
                           context,
-                          state.tr('File is missing on the device. Retry the download.', 'ফাইলটি ফোনে নেই। আবার ডাউনলোড করুন।'),
+                          state.tr(
+                            'File is missing on the device. Retry the download.',
+                            'ফাইলটি ফোনে নেই। আবার ডাউনলোড করুন।',
+                          ),
                           isError: true,
                         );
                       }
@@ -500,40 +653,78 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     await OpenFilex.open(task.filePath);
                   } else if (action == 'copy') {
                     await Clipboard.setData(ClipboardData(text: task.url));
-                    if (context.mounted) showAppSnackBar(context, state.tr('URL copied', 'লিংক কপি হয়েছে'));
+                    if (context.mounted)
+                      showAppSnackBar(
+                        context,
+                        state.tr('URL copied', 'লিংক কপি হয়েছে'),
+                      );
                   } else if (action == 'delete') {
                     await state.deleteDownload(task.id);
                     if (context.mounted) {
                       showAppSnackBar(
                         context,
-                        state.tr('Moved to Trash — restore it from Settings.', 'ট্র্যাশে সরানো হয়েছে — Settings থেকে ফেরানো যাবে।'),
+                        state.tr(
+                          'Moved to Trash — restore it from Settings.',
+                          'ট্র্যাশে সরানো হয়েছে — Settings থেকে ফেরানো যাবে।',
+                        ),
                       );
                     }
                   }
                 },
                 itemBuilder: (_) => [
-                  if (isDone) PopupMenuItem(value: 'play', child: Text(state.tr('Play Offline', 'অফলাইনে চালান'))),
-                  if (isDone) PopupMenuItem(value: 'open', child: Text(state.tr('Open with…', 'অন্য অ্যাপে খুলুন'))),
-                  if (isRunning) PopupMenuItem(value: 'cancel', child: Text(state.tr('Cancel', 'বাতিল'))),
-                  if (task.status == DownloadStatus.failed || task.status == DownloadStatus.paused)
-                    PopupMenuItem(value: 'retry', child: Text(state.tr('Retry', 'আবার চেষ্টা করুন'))),
-                  if (isDone) PopupMenuItem(value: 'vault', child: Text(state.tr('Move to Private Vault', 'ভল্টে লুকান'))),
-                  PopupMenuItem(value: 'copy', child: Text(state.tr('Copy URL', 'লিংক কপি'))),
-                  PopupMenuItem(value: 'delete', child: Text(state.tr('Move to Trash', 'ট্র্যাশে সরান'), style: const TextStyle(color: Color(0xFFEF4444)))),
+                  if (isDone)
+                    PopupMenuItem(
+                      value: 'play',
+                      child: Text(state.tr('Play Offline', 'অফলাইনে চালান')),
+                    ),
+                  if (isDone)
+                    PopupMenuItem(
+                      value: 'open',
+                      child: Text(state.tr('Open with…', 'অন্য অ্যাপে খুলুন')),
+                    ),
+                  if (isRunning)
+                    PopupMenuItem(
+                      value: 'cancel',
+                      child: Text(state.tr('Cancel', 'বাতিল')),
+                    ),
+                  if (task.status == DownloadStatus.failed ||
+                      task.status == DownloadStatus.paused)
+                    PopupMenuItem(
+                      value: 'retry',
+                      child: Text(state.tr('Retry', 'আবার চেষ্টা করুন')),
+                    ),
+                  if (isDone)
+                    PopupMenuItem(
+                      value: 'vault',
+                      child: Text(
+                        state.tr('Move to Private Vault', 'ভল্টে লুকান'),
+                      ),
+                    ),
+                  PopupMenuItem(
+                    value: 'copy',
+                    child: Text(state.tr('Copy URL', 'লিংক কপি')),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(
+                      state.tr('Move to Trash', 'ট্র্যাশে সরান'),
+                      style: const TextStyle(color: Color(0xFFEF4444)),
+                    ),
+                  ),
                 ],
               ),
               onTap: isDone
                   ? () => Navigator.pushNamed(
-                        context,
-                        '/player',
-                        arguments: PlayerRouteArgs(
-                          title: task.title,
-                          url: task.filePath,
-                          thumbnailAsset: task.thumbnailAsset,
-                          durationSec: task.durationSec,
-                          isLocalFile: true,
-                        ),
-                      )
+                      context,
+                      '/player',
+                      arguments: PlayerRouteArgs(
+                        title: task.title,
+                        url: task.filePath,
+                        thumbnailAsset: task.thumbnailAsset,
+                        durationSec: task.durationSec,
+                        isLocalFile: true,
+                      ),
+                    )
                   : null,
             ),
             if (isRunning)

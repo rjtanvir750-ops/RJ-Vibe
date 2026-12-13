@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
@@ -57,8 +59,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _currentUrl = t.url;
       _currentTitle = t.title.isEmpty ? 'RJ Vibe Browser' : t.title;
       _addressController.text = t.url;
-      _detectedMediaUrl =
-          (t.url.isNotEmpty && isDirectMediaUrl(t.url)) ? t.url : null;
+      _detectedMediaUrl = (t.url.isNotEmpty && isDirectMediaUrl(t.url))
+          ? t.url
+          : null;
       _mediaCandidates = [];
       _mediaImages = const [];
       _isWebViewOpen = t.url.isNotEmpty;
@@ -113,6 +116,33 @@ class _BrowserScreenState extends State<BrowserScreen> {
             _scanForVideoSources();
           },
           onNavigationRequest: (request) {
+            // Share links like snssdk1233://aweme/... open an app, not a web
+            // page. Unsupported schemes used to land on a WebView
+            // "ERR_UNKNOWN_URL_SCHEME" error page; instead unwrap the real
+            // https link when present, else hand it to the matching app.
+            final reqUri = Uri.tryParse(request.url);
+            final scheme = (reqUri?.scheme ?? '').toLowerCase();
+            const webSchemes = {
+              'http',
+              'https',
+              'about',
+              'file',
+              'data',
+              'blob',
+              '',
+            };
+            if (!webSchemes.contains(scheme)) {
+              final target =
+                  reqUri?.queryParameters['params_url'] ??
+                  reqUri?.queryParameters['url'] ??
+                  reqUri?.queryParameters['target'];
+              if (target != null && target.startsWith('http')) {
+                controller.loadRequest(Uri.parse(target));
+              } else {
+                unawaited(_openExternalLink(request.url));
+              }
+              return NavigationDecision.prevent;
+            }
             final state = _attachedState;
             if (state != null && state.shouldBlockUrl(request.url)) {
               if (mounted) {
@@ -221,15 +251,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
       } else if (decoded is List) {
         urls = decoded;
       }
-      final videoUrls = urls.map((e) => e.toString()).where((e) => e.startsWith('http')).toList();
-      final imageUrls = imgs.map((e) => e.toString()).where((e) => e.startsWith('http')).toList();
+      final videoUrls = urls
+          .map((e) => e.toString())
+          .where((e) => e.startsWith('http'))
+          .toList();
+      final imageUrls = imgs
+          .map((e) => e.toString())
+          .where((e) => e.startsWith('http'))
+          .toList();
       if (!mounted) return;
       setState(() {
         _mediaCandidates = videoUrls;
         _mediaImages = imageUrls;
         if (videoUrls.isNotEmpty) {
           _detectedMediaUrl = videoUrls.firstWhere(
-            (u) => u.toLowerCase().contains('.m3u8') || u.toLowerCase().contains('.mp4'),
+            (u) =>
+                u.toLowerCase().contains('.m3u8') ||
+                u.toLowerCase().contains('.mp4'),
             orElse: () => videoUrls.first,
           );
         }
@@ -340,7 +378,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 children: [
                   Text(
                     '${state.tr('Tabs', 'ট্যাব')} (${_tabs.length})',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const Spacer(),
                   TextButton.icon(
@@ -350,7 +391,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     },
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(state.tr('New tab', 'নতুন ট্যাব')),
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFEF4444),
+                    ),
                   ),
                   TextButton.icon(
                     onPressed: () {
@@ -359,7 +402,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     },
                     icon: const Icon(Icons.visibility_off_outlined, size: 18),
                     label: Text(state.tr('Incognito', 'ইনকগনিটো')),
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFC084FC)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFC084FC),
+                    ),
                   ),
                 ],
               ),
@@ -387,10 +432,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: isActive ? const Color(0xFF3A151C) : const Color(0xFF15151C),
+                        color: isActive
+                            ? const Color(0xFF3A151C)
+                            : const Color(0xFF15151C),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: isActive ? const Color(0xFFEF4444) : Colors.white10,
+                          color: isActive
+                              ? const Color(0xFFEF4444)
+                              : Colors.white10,
                         ),
                       ),
                       child: Column(
@@ -399,28 +448,44 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           Row(
                             children: [
                               if (tab.incognito)
-                                const Icon(Icons.visibility_off, color: Color(0xFFC084FC), size: 14),
+                                const Icon(
+                                  Icons.visibility_off,
+                                  color: Color(0xFFC084FC),
+                                  size: 14,
+                                ),
                               if (tab.incognito) const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
                                   tab.title.isEmpty ? host : tab.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                               GestureDetector(
                                 onTap: () => _closeTab(i),
-                                child: const Icon(Icons.close, color: Colors.grey, size: 16),
+                                child: const Icon(
+                                  Icons.close,
+                                  color: Colors.grey,
+                                  size: 16,
+                                ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            host.isEmpty ? state.tr('New tab', 'নতুন ট্যাব') : host,
+                            host.isEmpty
+                                ? state.tr('New tab', 'নতুন ট্যাব')
+                                : host,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.grey, fontSize: 11),
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 11,
+                            ),
                           ),
                         ],
                       ),
@@ -448,7 +513,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   /// The link used by the always-visible download button.
   String get _downloadTarget {
-    if (_detectedMediaUrl != null && _detectedMediaUrl!.isNotEmpty) return _detectedMediaUrl!;
+    if (_detectedMediaUrl != null && _detectedMediaUrl!.isNotEmpty)
+      return _detectedMediaUrl!;
     if (_mediaCandidates.isNotEmpty) return _mediaCandidates.first;
     return _currentUrl;
   }
@@ -476,7 +542,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 child: Image.network(
                   _mediaImages[i],
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.grey),
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.grey,
+                  ),
                 ),
               ),
             ),
@@ -494,11 +563,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final name = Uri.tryParse(picked)?.pathSegments.isNotEmpty == true
         ? Uri.parse(picked).pathSegments.last
         : 'image';
-    showDownloadOptionsSheet(
-      context,
-      title: name,
-      url: picked,
-    );
+    showDownloadOptionsSheet(context, title: name, url: picked);
   }
 
   void _openDownloadSheet(BuildContext context, AppState state, {String? url}) {
@@ -511,7 +576,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
     final target = url ?? _downloadTarget;
     if (target.isEmpty) {
-      showAppSnackBar(context, state.tr('Open a page or video first.', 'আগে কোনো পেজ বা ভিডিও খুলুন।'));
+      showAppSnackBar(
+        context,
+        state.tr('Open a page or video first.', 'আগে কোনো পেজ বা ভিডিও খুলুন।'),
+      );
       return;
     }
     showDownloadOptionsSheet(
@@ -521,10 +589,26 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  Future<void> _openExternalLink(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        showAppSnackBar(context, 'No app can open this link', isError: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(context, 'No app can open this link', isError: true);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
-    final bookmarked = _currentUrl.isNotEmpty && state.isBookmarked(_currentUrl);
+    final bookmarked =
+        _currentUrl.isNotEmpty && state.isBookmarked(_currentUrl);
     final engine = state.activeSearchEngine;
 
     return Scaffold(
@@ -539,7 +623,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
             onSubmitted: _navigateToInput,
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
-              hintText: state.tr('Search ${engine.name} or type URL', '${engine.name}-এ খুঁজুন বা URL লিখুন'),
+              hintText: state.tr(
+                'Search ${engine.name} or type URL',
+                '${engine.name}-এ খুঁজুন বা URL লিখুন',
+              ),
               prefixIcon: GestureDetector(
                 onTap: () => _showEnginePicker(context, state),
                 child: Padding(
@@ -562,7 +649,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (_incognito)
             const Padding(
               padding: EdgeInsets.only(right: 4),
-              child: Icon(Icons.visibility_off, color: Color(0xFFC084FC), size: 18),
+              child: Icon(
+                Icons.visibility_off,
+                color: Color(0xFFC084FC),
+                size: 18,
+              ),
             ),
           IconButton(
             tooltip: state.tr('Tabs', 'ট্যাব'),
@@ -574,7 +665,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
               ),
               child: Text(
                 '${_tabs.length}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             onPressed: () => _showTabsSheet(context, state),
@@ -603,27 +697,32 @@ class _BrowserScreenState extends State<BrowserScreen> {
               backgroundColor: Colors.transparent,
             ),
           Expanded(
-            child: _isWebViewOpen ? _buildWebViewBody(state) : _buildSpeedDialHome(context, state),
+            child: _isWebViewOpen
+                ? _buildWebViewBody(state)
+                : _buildSpeedDialHome(context, state),
           ),
         ],
       ),
       floatingActionButton: Padding(
-              padding: const EdgeInsets.only(bottom: 76),
-              child: FloatingActionButton.extended(
-                heroTag: 'browserDownloadFab',
-                backgroundColor: const Color(0xFFEF4444),
-                icon: const Icon(Icons.download_rounded, color: Colors.white),
-                label: Text(
-                  _detectedMediaUrl != null
-                      ? state.tr('Download this video', 'এই ভিডিও ডাউনলোড')
-                      : state.tr('Download', 'ডাউনলোড'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-                onPressed: () => _isWebViewOpen
-                    ? _openDownloadSheet(context, state)
-                    : _askForLink(context, state),
-              ),
+        padding: const EdgeInsets.only(bottom: 76),
+        child: FloatingActionButton.extended(
+          heroTag: 'browserDownloadFab',
+          backgroundColor: const Color(0xFFEF4444),
+          icon: const Icon(Icons.download_rounded, color: Colors.white),
+          label: Text(
+            _detectedMediaUrl != null
+                ? state.tr('Download this video', 'এই ভিডিও ডাউনলোড')
+                : state.tr('Download', 'ডাউনলোড'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
             ),
+          ),
+          onPressed: () => _isWebViewOpen
+              ? _openDownloadSheet(context, state)
+              : _askForLink(context, state),
+        ),
+      ),
     );
   }
 
@@ -645,11 +744,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(state.tr('Cancel', 'বাতিল'))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(state.tr('Cancel', 'বাতিল')),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+            ),
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(state.tr('Continue', 'চালিয়ে যান'), style: const TextStyle(color: Colors.white)),
+            child: Text(
+              state.tr('Continue', 'চালিয়ে যান'),
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -679,7 +786,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
       child: Center(
         child: Text(
           engine.name.substring(0, 1),
-          style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 14),
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+          ),
         ),
       ),
     );
@@ -738,7 +849,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 onPressed: () => wc.reload(),
               ),
               IconButton(
-                icon: const Icon(Icons.download_for_offline, color: Color(0xFFEF4444)),
+                icon: const Icon(
+                  Icons.download_for_offline,
+                  color: Color(0xFFEF4444),
+                ),
                 onPressed: () => _openDownloadSheet(context, state),
               ),
             ],
@@ -765,7 +879,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
               children: [
                 Icon(Icons.visibility_off, size: 16, color: Color(0xFFC084FC)),
                 SizedBox(width: 8),
-                Text('Incognito mode — history is not saved', style: TextStyle(fontSize: 12)),
+                Text(
+                  'Incognito mode — history is not saved',
+                  style: TextStyle(fontSize: 12),
+                ),
               ],
             ),
           ),
@@ -780,7 +897,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
             children: [
               Icon(
                 Icons.shield,
-                color: state.isAdBlockEnabled ? Colors.greenAccent : Colors.grey,
+                color: state.isAdBlockEnabled
+                    ? Colors.greenAccent
+                    : Colors.grey,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -789,7 +908,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   children: [
                     Text(
                       state.activeDnsProfile.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
                     ),
                     Text(
                       '${state.adsBlockedCount} ${state.tr('ads/trackers blocked', 'টি অ্যাড/ট্র্যাকার ব্লক হয়েছে')}${state.safeContent ? ' • Safe filter ON' : ''}',
@@ -813,24 +935,64 @@ class _BrowserScreenState extends State<BrowserScreen> {
           mainAxisSpacing: 14,
           crossAxisSpacing: 14,
           children: [
-            _siteIcon(context, 'YouTube', Icons.play_circle_fill, const Color(0xFFFF0000), url: 'https://www.youtube.com'),
+            _siteIcon(
+              context,
+              'YouTube',
+              Icons.play_circle_fill,
+              const Color(0xFFFF0000),
+              url: 'https://www.youtube.com',
+            ),
             _siteIcon(
               context,
               'Instagram',
               Icons.camera_alt_rounded,
               Colors.pinkAccent,
               gradient: const LinearGradient(
-                colors: [Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF)],
+                colors: [
+                  Color(0xFFFA7E1E),
+                  Color(0xFFD62976),
+                  Color(0xFF962FBF),
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               url: 'https://www.instagram.com',
             ),
-            _siteIcon(context, 'Facebook', Icons.facebook, const Color(0xFF1877F2), url: 'https://www.facebook.com'),
-            _siteIcon(context, 'TikTok', Icons.music_note, Colors.black, url: 'https://www.tiktok.com'),
-            _siteIcon(context, 'Twitter/X', Icons.close, Colors.black, url: 'https://x.com'),
-            _siteIcon(context, 'SoundCloud', Icons.cloud, const Color(0xFFFF5500), url: 'https://soundcloud.com'),
-            _siteIcon(context, 'Status Saver', Icons.chat_bubble_rounded, const Color(0xFF25D366), route: '/status-saver'),
+            _siteIcon(
+              context,
+              'Facebook',
+              Icons.facebook,
+              const Color(0xFF1877F2),
+              url: 'https://www.facebook.com',
+            ),
+            _siteIcon(
+              context,
+              'TikTok',
+              Icons.music_note,
+              Colors.black,
+              url: 'https://www.tiktok.com',
+            ),
+            _siteIcon(
+              context,
+              'Twitter/X',
+              Icons.close,
+              Colors.black,
+              url: 'https://x.com',
+            ),
+            _siteIcon(
+              context,
+              'SoundCloud',
+              Icons.cloud,
+              const Color(0xFFFF5500),
+              url: 'https://soundcloud.com',
+            ),
+            _siteIcon(
+              context,
+              'Status Saver',
+              Icons.chat_bubble_rounded,
+              const Color(0xFF25D366),
+              route: '/status-saver',
+            ),
             ...state.customShortcuts.map(
               (e) => _siteIcon(
                 context,
@@ -848,9 +1010,30 @@ class _BrowserScreenState extends State<BrowserScreen> {
               const Color(0xFF1F1F24),
               onTap: () => _showAddSiteDialog(context, state),
             ),
-            _siteIcon(context, '100+ Sites', Icons.public, const Color(0xFF1F1F24), iconColor: const Color(0xFFEF4444), route: '/site-directory'),
-            _siteIcon(context, 'AI Models', Icons.auto_awesome, const Color(0xFF2A2110), iconColor: Colors.amber, route: '/ai-models'),
-            _siteIcon(context, 'AdBlock', Icons.shield, const Color(0xFF142B1C), iconColor: Colors.greenAccent, route: '/adblock-dns'),
+            _siteIcon(
+              context,
+              '100+ Sites',
+              Icons.public,
+              const Color(0xFF1F1F24),
+              iconColor: const Color(0xFFEF4444),
+              route: '/site-directory',
+            ),
+            _siteIcon(
+              context,
+              'AI Models',
+              Icons.auto_awesome,
+              const Color(0xFF2A2110),
+              iconColor: Colors.amber,
+              route: '/ai-models',
+            ),
+            _siteIcon(
+              context,
+              'AdBlock',
+              Icons.shield,
+              const Color(0xFF142B1C),
+              iconColor: Colors.greenAccent,
+              route: '/adblock-dns',
+            ),
           ],
         ),
         if (state.bookmarks.isNotEmpty) ...[
@@ -860,16 +1043,31 @@ class _BrowserScreenState extends State<BrowserScreen> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 8),
-          ...state.bookmarks.map((b) => Card(
-                color: const Color(0xFF1F1F24),
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: const Icon(Icons.star, color: Colors.amber, size: 20),
-                  title: Text(b.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: Text(b.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                  onTap: () => _navigateToInput(b.url),
+          ...state.bookmarks.map(
+            (b) => Card(
+              color: const Color(0xFF1F1F24),
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.star, color: Colors.amber, size: 20),
+                title: Text(
+                  b.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              )),
+                subtitle: Text(
+                  b.url,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+                onTap: () => _navigateToInput(b.url),
+              ),
+            ),
+          ),
         ],
         const SizedBox(height: 18),
         Row(
@@ -902,12 +1100,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
             children: [
               Text(
                 state.tr('Recent', 'সাম্প্রতিক'),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
               ),
               const Spacer(),
               TextButton(
                 onPressed: () => _showHistorySheet(context, state),
-                style: TextButton.styleFrom(foregroundColor: const Color(0xFFEF4444)),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFEF4444),
+                ),
                 child: Text(state.tr('See all', 'সব দেখুন')),
               ),
             ],
@@ -929,7 +1132,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   borderRadius: BorderRadius.circular(14),
                   onTap: () => _navigateToInput(h.url),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     child: Row(
                       children: [
                         CircleAvatar(
@@ -937,7 +1143,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           backgroundColor: const Color(0xFF3A151C),
                           child: Text(
                             initial,
-                            style: const TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold, fontSize: 13),
+                            style: const TextStyle(
+                              color: Color(0xFFEF4444),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -945,12 +1155,32 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                              Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                              Text(
+                                h.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              Text(
+                                host,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 11,
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                        const Icon(Icons.chevron_right, color: Colors.grey, size: 18),
+                        const Icon(
+                          Icons.chevron_right,
+                          color: Colors.grey,
+                          size: 18,
+                        ),
                       ],
                     ),
                   ),
@@ -963,7 +1193,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
-  Widget _quickCard(IconData icon, Color color, String label, VoidCallback onTap) {
+  Widget _quickCard(
+    IconData icon,
+    Color color,
+    String label,
+    VoidCallback onTap,
+  ) {
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
@@ -978,7 +1213,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
             children: [
               Icon(icon, color: color, size: 22),
               const SizedBox(height: 6),
-              Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ),
@@ -999,7 +1240,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: InputDecoration(labelText: state.tr('Name (optional)', 'নাম (ঐচ্ছিক)')),
+              decoration: InputDecoration(
+                labelText: state.tr('Name (optional)', 'নাম (ঐচ্ছিক)'),
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -1019,7 +1262,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dctx, true),
-            child: Text(state.tr('Add', 'যোগ করুন'), style: const TextStyle(color: Color(0xFFEF4444))),
+            child: Text(
+              state.tr('Add', 'যোগ করুন'),
+              style: const TextStyle(color: Color(0xFFEF4444)),
+            ),
           ),
         ],
       ),
@@ -1052,7 +1298,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dctx, true),
-            child: Text(state.tr('Remove', 'সরান'), style: const TextStyle(color: Color(0xFFEF4444))),
+            child: Text(
+              state.tr('Remove', 'সরান'),
+              style: const TextStyle(color: Color(0xFFEF4444)),
+            ),
           ),
         ],
       ),
@@ -1073,7 +1322,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
     VoidCallback? onLongPress,
   }) {
     return GestureDetector(
-      onTap: onTap ??
+      onTap:
+          onTap ??
           () {
             if (route != null) {
               Navigator.pushNamed(context, route);
@@ -1111,7 +1361,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1F1F24),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1120,16 +1372,29 @@ class _BrowserScreenState extends State<BrowserScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Text(
               state.tr('CHOOSE SEARCH ENGINE', 'সার্চ ইঞ্জিন বাছুন'),
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Colors.grey),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.8,
+                color: Colors.grey,
+              ),
             ),
           ),
           ...searchEngines.map((engine) {
             final selected = engine.id == state.searchEngineId;
             return ListTile(
               leading: _engineBadge(engine),
-              title: Text(engine.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(engine.host, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-              trailing: selected ? const Icon(Icons.check, color: Color(0xFFEF4444)) : null,
+              title: Text(
+                engine.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                engine.host,
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+              trailing: selected
+                  ? const Icon(Icons.check, color: Color(0xFFEF4444))
+                  : null,
               onTap: () {
                 state.setSearchEngine(engine.id);
                 Navigator.pop(ctx);
@@ -1145,7 +1410,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF1F1F24),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) => ListView(
         shrinkWrap: true,
         children: [
@@ -1191,7 +1458,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.history, color: Colors.white70),
-            title: Text('${state.tr('History', 'ইতিহাস')} (${state.browserHistory.length})'),
+            title: Text(
+              '${state.tr('History', 'ইতিহাস')} (${state.browserHistory.length})',
+            ),
             onTap: () {
               Navigator.pop(ctx);
               _showHistorySheet(context, state);
@@ -1199,7 +1468,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.star, color: Colors.white70),
-            title: Text('${state.tr('Bookmarks', 'বুকমার্কস')} (${state.bookmarks.length})'),
+            title: Text(
+              '${state.tr('Bookmarks', 'বুকমার্কস')} (${state.bookmarks.length})',
+            ),
             onTap: () {
               Navigator.pop(ctx);
               _showBookmarksSheet(context, state);
@@ -1225,7 +1496,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
             leading: const Icon(Icons.shield, color: Colors.green),
             title: Text(state.tr('AdBlock DNS', 'অ্যাডব্লক DNS')),
             subtitle: Text(
-              state.isAdBlockEnabled ? state.activeDnsProfile.name : state.tr('Off', 'বন্ধ'),
+              state.isAdBlockEnabled
+                  ? state.activeDnsProfile.name
+                  : state.tr('Off', 'বন্ধ'),
               style: const TextStyle(fontSize: 11, color: Colors.grey),
             ),
             onTap: () {
@@ -1274,12 +1547,18 @@ class _BrowserScreenState extends State<BrowserScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            title: Text(state.tr('Bookmarks', 'বুকমার্কস'), style: const TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(
+              state.tr('Bookmarks', 'বুকমার্কস'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
           if (state.bookmarks.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(state.tr('No bookmarks yet.', 'কোনো বুকমার্ক নেই।'), style: const TextStyle(color: Colors.grey)),
+              child: Text(
+                state.tr('No bookmarks yet.', 'কোনো বুকমার্ক নেই।'),
+                style: const TextStyle(color: Colors.grey),
+              ),
             )
           else
             Flexible(
@@ -1289,11 +1568,24 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 itemBuilder: (_, i) {
                   final entry = state.bookmarks[i];
                   return ListTile(
-                    title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(entry.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                    title: Text(
+                      entry.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      entry.url,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.grey),
-                      onPressed: () => state.toggleBookmark(entry.url, entry.title),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.grey,
+                      ),
+                      onPressed: () =>
+                          state.toggleBookmark(entry.url, entry.title),
                     ),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -1316,19 +1608,28 @@ class _BrowserScreenState extends State<BrowserScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            title: Text(state.tr('Browsing History', 'ব্রাউজিং ইতিহাস'), style: const TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(
+              state.tr('Browsing History', 'ব্রাউজিং ইতিহাস'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             trailing: TextButton(
               onPressed: () {
                 state.clearHistory();
                 Navigator.pop(ctx);
               },
-              child: Text(state.tr('Clear All', 'সব মুছুন'), style: const TextStyle(color: Color(0xFFEF4444))),
+              child: Text(
+                state.tr('Clear All', 'সব মুছুন'),
+                style: const TextStyle(color: Color(0xFFEF4444)),
+              ),
             ),
           ),
           if (state.browserHistory.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(state.tr('No history yet.', 'কোনো ইতিহাস নেই।'), style: const TextStyle(color: Colors.grey)),
+              child: Text(
+                state.tr('No history yet.', 'কোনো ইতিহাস নেই।'),
+                style: const TextStyle(color: Colors.grey),
+              ),
             )
           else
             Flexible(
@@ -1338,8 +1639,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 itemBuilder: (_, i) {
                   final entry = state.browserHistory[i];
                   return ListTile(
-                    title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(entry.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                    title: Text(
+                      entry.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      entry.url,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                     onTap: () {
                       Navigator.pop(ctx);
                       _navigateToInput(entry.url);

@@ -64,7 +64,15 @@ class MediaConverter {
       if (cookieHeader != null && cookieHeader.isNotEmpty) {
         args.addAll(['-headers', 'Cookie: $cookieHeader\r\n']);
       }
-      args.addAll(['-i', mpdUrl, '-c', 'copy', '-movflags', '+faststart', outPath]);
+      args.addAll([
+        '-i',
+        mpdUrl,
+        '-c',
+        'copy',
+        '-movflags',
+        '+faststart',
+        outPath,
+      ]);
       final session = await FFmpegKit.executeWithArguments(args);
       final state = await session.getState();
       if (state.name != 'completed') return false;
@@ -116,8 +124,9 @@ class MediaConverter {
       if (!await input.exists()) return null;
 
       if (preferMp3) {
-        final mp3Path =
-            outPath.toLowerCase().endsWith('.mp3') ? outPath : '$outPath.mp3';
+        final mp3Path = outPath.toLowerCase().endsWith('.mp3')
+            ? outPath
+            : '$outPath.mp3';
         if (await _runArgs([
           '-y',
           '-i',
@@ -133,8 +142,9 @@ class MediaConverter {
         }
       }
 
-      final m4aPath =
-          outPath.toLowerCase().endsWith('.m4a') ? outPath : '$outPath.m4a';
+      final m4aPath = outPath.toLowerCase().endsWith('.m4a')
+          ? outPath
+          : '$outPath.m4a';
       if (await _runArgs([
         '-y',
         '-i',
