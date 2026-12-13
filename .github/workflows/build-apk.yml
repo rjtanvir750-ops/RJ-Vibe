@@ -70,10 +70,8 @@ jobs:
           PYEOF2
           grep -q "KotlinCompile" android/build.gradle.kts || { echo >> android/build.gradle.kts; cat >> android/build.gradle.kts <<'EOF2'
           allprojects {
-              afterEvaluate {
-                  tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-                      compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-                  }
+              tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+                  compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
               }
           }
           EOF2
