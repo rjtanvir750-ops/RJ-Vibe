@@ -48,7 +48,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
       _loadingPlaylist = true;
       _playlistError = null;
       _playlist = const [];
-      _playlistTitle = '';
       _audioMode = audio;
     });
     final items = await state.fetchPlaylist(url);
