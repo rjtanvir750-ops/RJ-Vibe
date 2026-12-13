@@ -59,7 +59,7 @@ jobs:
           if 'arm64-v8a' not in at:
               at = at.replace('minSdk = 24', 'minSdk = 24\n        ndk { abiFilters.add("arm64-v8a") }', 1)
           if 'chaquopy {' not in at:
-              at += '\nchaquopy {\n    defaultConfig {\n        version = "3.12"\n        pip {\n            install("yt-dlp")\n        }\n    }\n}\n'
+              at += '\nchaquopy {\n    defaultConfig {\n        version = "3.11"\n        pip {\n            install("yt-dlp")\n        }\n    }\n}\n'
           if 'buildscript {' not in at:
               _agpVer = '9.0.1'
               _m = re.search(r'com\.android\.application"\) version "([^"]+)"', st)
