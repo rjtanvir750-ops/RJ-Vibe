@@ -68,16 +68,16 @@ jobs:
               at = 'buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath("com.android.tools.build:gradle:' + _agpVer + '")\n        classpath("com.chaquo.python:gradle:17.2.0")\n    }\n}\n\n' + at
           open(ap, 'w').write(at)
           PYEOF2
-          grep -q "KotlinCompile" android/build.gradle.kts || cat >> android/build.gradle.kts <<'EOF2'
-
-allprojects {
-    afterEvaluate {
-        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-            compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-        }
-    }
-}
-EOF2
+          grep -q "KotlinCompile" android/build.gradle.kts || { echo >> android/build.gradle.kts; cat >> android/build.gradle.kts <<'EOF2'
+          allprojects {
+              afterEvaluate {
+                  tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+                      compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+                  }
+              }
+          }
+          EOF2
+          }
           grep -n "abiFilters" android/app/build.gradle.kts || echo "NO_ABIFILTERS_FOUND"
           sed -i 's/^#\{0,1\}android.newDsl=.*/android.newDsl=false/' android/gradle.properties; echo "android.newDsl=false" >> android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_BEGIN"; cat android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_END"; sed -n '1,20p' android/app/build.gradle.kts
 
