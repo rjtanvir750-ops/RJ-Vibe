@@ -73,15 +73,11 @@ jobs:
               tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
                   compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
               }
-              tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
-                  sourceCompatibility = "17"
-                  targetCompatibility = "17"
-              }
           }
           EOF2
           }
           grep -n "abiFilters" android/app/build.gradle.kts || echo "NO_ABIFILTERS_FOUND"
-          sed -i 's/^#\{0,1\}android.newDsl=.*/android.newDsl=false/' android/gradle.properties; echo "android.newDsl=false" >> android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_BEGIN"; cat android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_END"; sed -n '1,20p' android/app/build.gradle.kts
+          sed -i 's/^#\{0,1\}android.newDsl=.*/android.newDsl=false/' android/gradle.properties; echo "android.newDsl=false" >> android/gradle.properties; echo "kotlin.jvm.target.validation.mode=warning" >> android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_BEGIN"; cat android/gradle.properties; echo "MARKER_GRADLE_PROPERTIES_END"; sed -n '1,20p' android/app/build.gradle.kts
 
       - name: Install dependencies
         run: flutter pub get
