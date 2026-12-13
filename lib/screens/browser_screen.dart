@@ -14,7 +14,7 @@ import '../widgets/download_sheet.dart';
 
 class _BrowserTab {
   String url = '';
-  String title = 'RJ Vibe Browser';
+  String title = 'RJ Video Browser';
   bool incognito;
   WebViewController? controller;
   bool loadedOnce = false;
@@ -36,7 +36,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _incognito = false;
   int _loadingProgress = 0;
   String _currentUrl = '';
-  String _currentTitle = 'RJ Vibe Browser';
+  String _currentTitle = 'RJ Video Browser';
   String? _detectedMediaUrl;
   List<String> _mediaImages = [];
   List<String> _mediaCandidates = [];
@@ -57,7 +57,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     setState(() {
       _incognito = t.incognito;
       _currentUrl = t.url;
-      _currentTitle = t.title.isEmpty ? 'RJ Vibe Browser' : t.title;
+      _currentTitle = t.title.isEmpty ? 'RJ Video Browser' : t.title;
       _addressController.text = t.url;
       _detectedMediaUrl = (t.url.isNotEmpty && isDirectMediaUrl(t.url))
           ? t.url
@@ -318,7 +318,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   void _goHomeTab() {
     _tab.url = '';
-    _tab.title = 'RJ Vibe Browser';
+    _tab.title = 'RJ Video Browser';
     _applyTab();
   }
 
@@ -584,7 +584,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
     showDownloadOptionsSheet(
       context,
-      title: _currentTitle.isEmpty ? 'RJ Vibe video' : _currentTitle,
+      title: _currentTitle.isEmpty ? 'RJ Video video' : _currentTitle,
       url: target,
     );
   }
@@ -768,7 +768,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final rawName = segments.isNotEmpty ? segments.last.split('.').first : '';
     showDownloadOptionsSheet(
       context,
-      title: rawName.isEmpty ? 'RJ Vibe video' : rawName,
+      title: rawName.isEmpty ? 'RJ Video video' : rawName,
       url: link,
     );
   }

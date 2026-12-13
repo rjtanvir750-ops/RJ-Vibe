@@ -159,7 +159,7 @@ class _RJVibeAppState extends State<RJVibeApp> with WidgetsBindingObserver {
       appState: _appState,
       child: MaterialApp(
         navigatorKey: _navigatorKey,
-        title: 'RJ Vibe',
+        title: 'RJ Video',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,

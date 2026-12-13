@@ -341,7 +341,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         width: 340,
         gravity: SystemWindowGravity.BOTTOM,
         prefMode: SystemWindowPrefMode.OVERLAY,
-        notificationTitle: 'RJ Vibe',
+        notificationTitle: 'RJ Video',
         notificationBody: args.title,
       );
     } catch (_) {}
@@ -450,7 +450,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         title: const Text(
-          'RJ Vibe Player',
+          'RJ Video Player',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [

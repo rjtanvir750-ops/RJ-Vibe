@@ -110,8 +110,8 @@ class AppState extends ChangeNotifier {
   String? _pendingBrowserUrl;
 
   String language = 'bn';
-  String profileName = 'Tanvir Hossain';
-  String profileEmail = 'tanvirhossianr@gmail.com';
+  String profileName = 'Tanvir Hossan Rashed';
+  String profileEmail = 'rjtanvir750@gmail.com';
   String preferredQuality = '1080p';
   String preferredFormat = 'MP4';
   String preferredCodec = 'Default';
@@ -251,9 +251,9 @@ class AppState extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
 
     language = _prefs?.getString(_kLanguage) ?? 'bn';
-    profileName = _prefs?.getString(_kProfileName) ?? 'Tanvir Hossain';
+    profileName = _prefs?.getString(_kProfileName) ?? 'Tanvir Hossan Rashed';
     profileEmail =
-        _prefs?.getString(_kProfileEmail) ?? 'tanvirhossianr@gmail.com';
+        _prefs?.getString(_kProfileEmail) ?? 'rjtanvir750@gmail.com';
     preferredQuality = _prefs?.getString(_kPreferredQuality) ?? '1080p';
     preferredCodec = _prefs?.getString(_kPreferredCodec) ?? 'Default';
     autoSelectFormat = _prefs?.getBool(_kAutoSelectFormat) ?? true;
@@ -845,7 +845,7 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------------------
   Future<Directory> downloadsDirectory() async {
     if (await isAllFilesAccessGranted()) {
-      final pub = Directory('/storage/emulated/0/Download/RJ Vibe');
+      final pub = Directory('/storage/emulated/0/Download/RJ Video');
       try {
         if (!await pub.exists()) await pub.create(recursive: true);
         return pub;
@@ -858,7 +858,7 @@ class AppState extends ChangeNotifier {
       base = null;
     }
     base ??= await getApplicationDocumentsDirectory();
-    final dir = Directory('${base.path}/RJ Vibe');
+    final dir = Directory('${base.path}/RJ Video');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -2072,14 +2072,14 @@ class AppState extends ChangeNotifier {
         _dlServiceRunning = true;
         _lastServiceSyncMs = nowMs;
         await _dlServiceChannel.invokeMethod<dynamic>('start', {
-          'title': 'RJ Vibe downloading',
+          'title': 'RJ Video downloading',
           'text': first.title,
           'progress': pct,
         });
       } else if (nowMs - _lastServiceSyncMs > 1000) {
         _lastServiceSyncMs = nowMs;
         await _dlServiceChannel.invokeMethod<dynamic>('update', {
-          'title': 'RJ Vibe downloading',
+          'title': 'RJ Video downloading',
           'text': first.title,
           'progress': pct,
         });

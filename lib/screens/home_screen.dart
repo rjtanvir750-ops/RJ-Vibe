@@ -432,7 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 8),
             const Text(
-              'RJ Vibe',
+              'RJ Video',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
           ],

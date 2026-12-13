@@ -1,4 +1,4 @@
-name: Build RJ Vibe Android APK
+name: Build RJ Video Android APK
 
 on:
   push:
@@ -123,9 +123,9 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
           "$BUILD_TOOLS/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 
-      - name: Upload RJ Vibe APK
+      - name: Upload RJ Video APK
         uses: actions/upload-artifact@v4
         with:
-          name: RJ-Vibe-v1.7.1-APK
+          name: RJ-Video-v1.7.2-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30

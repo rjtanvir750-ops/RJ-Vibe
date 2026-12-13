@@ -35,7 +35,7 @@ class DownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val title = intent?.getStringExtra("title") ?: "RJ Vibe downloading"
+        val title = intent?.getStringExtra("title") ?: "RJ Video downloading"
         val text = intent?.getStringExtra("text") ?: ""
         val progress = intent?.getIntExtra("progress", -1) ?: -1
 
@@ -173,7 +173,7 @@ class MainActivity : FlutterActivity() {
                             val intent = Intent(this, DownloadService::class.java)
                             intent.putExtra(
                                 "title",
-                                call.argument<String>("title") ?: "RJ Vibe downloading"
+                                call.argument<String>("title") ?: "RJ Video downloading"
                             )
                             intent.putExtra("text", call.argument<String>("text") ?: "")
                             intent.putExtra("progress", call.argument<Int>("progress") ?: -1)

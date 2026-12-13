@@ -8,7 +8,7 @@ import '../state/app_state.dart';
 import '../utils/formatters.dart';
 
 /// WhatsApp Status Saver: finds viewed statuses (photos/videos) through
-/// the media library and lets the user watch or save them into RJ Vibe.
+/// the media library and lets the user watch or save them into RJ Video.
 class StatusSaverScreen extends StatefulWidget {
   const StatusSaverScreen({super.key});
 
@@ -339,7 +339,7 @@ class _StatusSaverScreenState extends State<StatusSaverScreen> {
             const SizedBox(height: 8),
             Text(
               state.tr(
-                'Allow media access so RJ Vibe can find your viewed WhatsApp statuses.',
+                'Allow media access so RJ Video can find your viewed WhatsApp statuses.',
                 'আপনার দেখা WhatsApp স্ট্যাটাস খুঁজতে মিডিয়া অ্যাক্সেস দিন।',
               ),
               textAlign: TextAlign.center,

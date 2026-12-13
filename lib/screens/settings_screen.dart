@@ -10,7 +10,7 @@ import '../data/seed_data.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 
-const String appVersion = '1.7.1';
+const String appVersion = '1.7.2';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -331,11 +331,36 @@ class SettingsScreen extends StatelessWidget {
             ),
             onTap: () => _sendFeedback(state),
           ),
+          _sectionLabel(state.tr('CONTACT', 'যোগাযোগ')),
+          _settingTile(
+            context,
+            Icons.chat_bubble_outline,
+            const Color(0xFF25D366),
+            'WhatsApp',
+            '01577102273',
+            onTap: () => _openExternal('https://wa.me/8801577102273'),
+          ),
+          _settingTile(
+            context,
+            Icons.send_outlined,
+            const Color(0xFF229ED9),
+            'Telegram',
+            '01577102273',
+            onTap: () => _openExternal('https://t.me/+8801577102273'),
+          ),
+          _settingTile(
+            context,
+            Icons.mail_outline,
+            const Color(0xFFEA4335),
+            'Gmail',
+            'rjtanvir750@gmail.com',
+            onTap: () => _openExternal('mailto:rjtanvir750@gmail.com'),
+          ),
           _settingTile(
             context,
             Icons.ios_share,
             const Color(0xFF06B6D4),
-            state.tr('Share RJ Vibe', 'RJ Vibe শেয়ার করুন'),
+            state.tr('Share RJ Video', 'RJ Video শেয়ার করুন'),
             state.tr('Recommend to friends', 'বন্ধুদের জানান'),
             onTap: () => _shareApp(context, state),
           ),
@@ -343,7 +368,7 @@ class SettingsScreen extends StatelessWidget {
             context,
             Icons.info_outline,
             Colors.grey,
-            state.tr('About RJ Vibe', 'RJ Vibe সম্পর্কে'),
+            state.tr('About RJ Video', 'RJ Video সম্পর্কে'),
             state.tr(
               'Video streaming & downloader',
               'ভিডিও স্ট্রিমিং ও ডাউনলোডার',
@@ -789,9 +814,16 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _openExternal(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   Future<void> _sendFeedback(AppState state) async {
     final uri = Uri.parse(
-      'mailto:tanvirhossianr@gmail.com?subject=RJ%20Vibe%20feedback%20v$appVersion',
+      'mailto:rjtanvir750@gmail.com?subject=RJ%20Video%20feedback%20v$appVersion',
     );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
@@ -800,7 +832,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _shareApp(BuildContext context, AppState state) async {
     const text =
-        'RJ Vibe — stream & download videos from any site. '
+        'RJ Video — stream & download videos from any site. '
         'https://github.com/rjtanvir750-ops/RJ-Vibe';
     await Clipboard.setData(const ClipboardData(text: text));
     if (!context.mounted) return;
@@ -833,13 +865,13 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Text('RJ Vibe'),
+            const Text('RJ Video'),
           ],
         ),
         content: Text(
           state.tr(
-            'Version v$appVersion\n\nA dark video browser, player and downloader: YouTube streams are extracted on-device, direct MP4 links and HLS (.m3u8) streams download without a server, and private media stays behind a PIN.\n\nMade for Tanvir Hossain.',
-            'ভার্সন v$appVersion\n\nডার্ক ভিডিও ব্রাউজার, প্লেয়ার ও ডাউনলোডার: YouTube স্ট্রিম ফোনেই বের করা হয়, সরাসরি MP4 ও HLS (.m3u8) স্ট্রিম সার্ভার ছাড়াই ডাউনলোড হয়, প্রাইভেট মিডিয়া পিনে সুরক্ষিত থাকে।',
+            'Version v$appVersion\n\nA dark video browser, player and downloader: YouTube streams are extracted on-device, direct MP4 links and HLS (.m3u8) streams download without a server, and private media stays behind a PIN.\n\nCreated by Tanvir Hossan Rashed.\nWhatsApp / Telegram: 01577102273\nGmail: rjtanvir750@gmail.com',
+            'ভার্সন v$appVersion\n\nডার্ক ভিডিও ব্রাউজার, প্লেয়ার ও ডাউনলোডার: YouTube স্ট্রিম ফোনেই বের করা হয়, সরাসরি MP4 ও HLS (.m3u8) স্ট্রিম সার্ভার ছাড়াই ডাউনলোড হয়, প্রাইভেট মিডিয়া পিনে সুরক্ষিত থাকে।\n\nনির্মাতা: Tanvir Hossan Rashed।\nWhatsApp / Telegram: 01577102273\nGmail: rjtanvir750@gmail.com',
           ),
           style: const TextStyle(fontSize: 13),
         ),

@@ -362,8 +362,8 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               title: state.tr('Download path', 'ডাউনলোড পাথ'),
               subtitle: _allFilesGranted
                   ? state.tr(
-                      'Public Download/RJ Vibe folder',
-                      'পাবলিক Download/RJ Vibe ফোল্ডার',
+                      'Public Download/RJ Video folder',
+                      'পাবলিক Download/RJ Video ফোল্ডার',
                     )
                   : state.tr(
                       'Tap to allow the public Download folder',
@@ -467,8 +467,8 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
           ),
           Text(
             state.tr(
-              'If you host the RJ Vibe Node/Express backend (with yt-dlp), enter its URL here to download YouTube/TikTok links through it.',
-              'আপনি যদি yt-dlp সহ RJ Vibe সার্ভার চালান, তাহলে তার URL এখানে দিলে YouTube/TikTok সরাসরি ডাউনলোড করা যাবে।',
+              'If you host the RJ Video Node/Express backend (with yt-dlp), enter its URL here to download YouTube/TikTok links through it.',
+              'আপনি যদি yt-dlp সহ RJ Video সার্ভার চালান, তাহলে তার URL এখানে দিলে YouTube/TikTok সরাসরি ডাউনলোড করা যাবে।',
             ),
             style: const TextStyle(color: Colors.grey, fontSize: 12),
           ),
@@ -1208,8 +1208,8 @@ class HowToDownloadScreen extends StatelessWidget {
     final steps = <List<String>>[
       [
         state.tr(
-          'Open the site in the RJ Vibe Browser',
-          'RJ Vibe ব্রাউজারে সাইটটি খুলুন',
+          'Open the site in the RJ Video Browser',
+          'RJ Video ব্রাউজারে সাইটটি খুলুন',
         ),
         state.tr(
           'Tap the Browser tab and paste the video page link, or open it from the speed-dial shortcuts.',
@@ -1219,8 +1219,8 @@ class HowToDownloadScreen extends StatelessWidget {
       [
         state.tr('Play the video once', 'ভিডিওটি একবার চালান'),
         state.tr(
-          'RJ Vibe reads the media stream from the page automatically. A red "Download this video" button appears at the bottom.',
-          'RJ Vibe নিজেই পেজ থেকে ভিডিও স্ট্রিম খুঁজে নেয়। নিচে লাল "এই ভিডিও ডাউনলোড" বাটন দেখাবে।',
+          'RJ Video reads the media stream from the page automatically. A red "Download this video" button appears at the bottom.',
+          'RJ Video নিজেই পেজ থেকে ভিডিও স্ট্রিম খুঁজে নেয়। নিচে লাল "এই ভিডিও ডাউনলোড" বাটন দেখাবে।',
         ),
       ],
       [
@@ -1239,8 +1239,8 @@ class HowToDownloadScreen extends StatelessWidget {
           'Downloads থেকে অফলাইনে দেখুন',
         ),
         state.tr(
-          'Finished files play inside RJ Vibe. Tap "Open with…" to use MX Player or your gallery app.',
-          'ডাউনলোড শেষ হলে RJ Vibe-এ চালাতে পারবেন। MX Player বা গ্যালারিতে খুলতে "অন্য অ্যাপে খুলুন" চাপুন।',
+          'Finished files play inside RJ Video. Tap "Open with…" to use MX Player or your gallery app.',
+          'ডাউনলোড শেষ হলে RJ Video-এ চালাতে পারবেন। MX Player বা গ্যালারিতে খুলতে "অন্য অ্যাপে খুলুন" চাপুন।',
         ),
       ],
     ];

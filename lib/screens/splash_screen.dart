@@ -100,7 +100,7 @@ class _SplashScreenState extends State<SplashScreen>
               ),
               const SizedBox(height: 20),
               const Text(
-                'RJ Vibe',
+                'RJ Video',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 28,
