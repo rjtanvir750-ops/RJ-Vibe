@@ -11,6 +11,42 @@ String formatDuration(int seconds) {
   return '$m:${s.toString().padLeft(2, '0')}';
 }
 
+/// 11423 -> "11.4K", 757000 -> "757K", 3500000 -> "3.5M".
+String formatCount(int count) {
+  if (count <= 0) return '';
+  if (count >= 1000000000) {
+    return '${(count / 1000000000).toStringAsFixed(1)}B';
+  }
+  if (count >= 1000000) {
+    return '${(count / 1000000).toStringAsFixed(1)}M';
+  }
+  if (count >= 1000) {
+    final k = count / 1000;
+    return k >= 100
+        ? '${k.round()}K'
+        : '${k.toStringAsFixed(1).replaceAll('.0', '')}K';
+  }
+  return '$count';
+}
+
+/// "20261211" -> "2 days ago"; "" -> "".
+String relativeFromYmd(String ymd) {
+  if (ymd.length != 8) return '';
+  final year = int.tryParse(ymd.substring(0, 4));
+  final month = int.tryParse(ymd.substring(4, 6));
+  final day = int.tryParse(ymd.substring(6, 8));
+  if (year == null || month == null || day == null) return '';
+  final date = DateTime(year, month, day);
+  final diff = DateTime.now().difference(date);
+  if (diff.inDays <= 0) return 'today';
+  if (diff.inDays == 1) return '1 day ago';
+  if (diff.inDays < 7) return '${diff.inDays} days ago';
+  if (diff.inDays < 30) return '${diff.inDays ~/ 7} weeks ago';
+  if (diff.inDays < 365) return '${diff.inDays ~/ 30} months ago';
+  final years = diff.inDays ~/ 365;
+  return years == 1 ? '1 year ago' : '$years years ago';
+}
+
 String formatBytes(int bytes) {
   if (bytes <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

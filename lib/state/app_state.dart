@@ -836,6 +836,71 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Generic call into the bundled Python yt-dlp bridge.
+  Future<Map<String, dynamic>?> _ytdlpBridge(
+    String method,
+    String url, {
+    String? cookie,
+    int limit = 0,
+  }) async {
+    try {
+      final raw = await _ytdlpChannel
+          .invokeMethod<String>(method, {
+            'url': url,
+            'cookie': cookie,
+            'limit': limit,
+          })
+          .timeout(Duration(seconds: method == 'extract' ? 90 : 150));
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      if (decoded['error'] != null) return null;
+      return decoded;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Views / likes / channel / date of a video page, for the player page.
+  Future<RemoteVideoInfo?> fetchRemoteInfo(String url) async {
+    if (url.trim().isEmpty) return null;
+    final cookie = await _browserCookieHeader(url);
+    final data = await _ytdlpBridge('extract', url, cookie: cookie);
+    if (data == null) return null;
+    return RemoteVideoInfo.fromJson(data);
+  }
+
+  /// Items of a YouTube playlist, channel uploads or album link.
+  Future<List<PlaylistEntryItem>> fetchPlaylist(String url, {int limit = 100}) async {
+    if (url.trim().isEmpty) return const [];
+    final cookie = await _browserCookieHeader(url);
+    final data = await _ytdlpBridge('playlist', url, cookie: cookie, limit: limit);
+    final raw = data?['entries'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => PlaylistEntryItem.fromJson(e.cast<String, dynamic>()))
+        .where((e) => e.url.isNotEmpty && e.title.isNotEmpty)
+        .toList();
+  }
+
+  /// Top comments of a video (best effort).
+  Future<List<RemoteComment>> fetchComments(String url, {int limit = 5}) async {
+    if (url.trim().isEmpty) return const [];
+    final cookie = await _browserCookieHeader(url);
+    final data = await _ytdlpBridge('comments', url, cookie: cookie, limit: limit);
+    final raw = data?['comments'];
+    if (raw is! List) return const [];
+    return raw.whereType<Map>().map((c) {
+      final m = c.cast<String, dynamic>();
+      return RemoteComment(
+        author: m['author']?.toString() ?? '',
+        text: m['text']?.toString() ?? '',
+        likes: m['likes'] is num ? (m['likes'] as num).toInt() : 0,
+      );
+    }).toList();
+  }
+
   /// Cookie header from the in-app browser session for [url], so page
   /// extraction works on signed-in pages (e.g. Facebook/Instagram).
   Future<String?> _browserCookieHeader(String url) async {
@@ -980,6 +1045,74 @@ class AppState extends ChangeNotifier {
     if (!overLimit) _launchTask(task);
     unawaited(_syncDownloadService());
     if (scheduledFuture) unawaited(_scheduleNativeAlarm(task));
+    return DownloadStartOutcome.started;
+  }
+
+  /// Audio-only download (music playlist): resolves the best audio stream
+  /// with yt-dlp and saves it without the video track.
+  Future<DownloadStartOutcome> startAudioDownload({
+    required String title,
+    required String url,
+    int durationSec = 0,
+    bool isPrivate = false,
+    String thumbnailAsset = thumbCinema,
+  }) async {
+    final cleanUrl = url.trim();
+    if (cleanUrl.isEmpty) return DownloadStartOutcome.needsBrowserOrServer;
+    final alreadyRunning = downloads.any(
+      (d) =>
+          d.url == cleanUrl &&
+          (d.status == DownloadStatus.downloading ||
+              d.status == DownloadStatus.queued),
+    );
+    if (alreadyRunning) return DownloadStartOutcome.alreadyActive;
+
+    final cookie = await _browserCookieHeader(cleanUrl);
+    final media = await _extractor.extractAudioOnly(
+      cleanUrl,
+      cookieHeader: cookie,
+    );
+    if (media == null) return DownloadStartOutcome.needsBrowserOrServer;
+
+    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final dir = await downloadsDirectory();
+    final lower = media.url.toLowerCase().split('?').first;
+    final ext = lower.endsWith('.webm')
+        ? 'webm'
+        : lower.endsWith('.mp3')
+            ? 'mp3'
+            : 'm4a';
+    final savePath =
+        '${dir.path}/${_safeFileBase(media.title ?? title, id)}_$id.$ext';
+
+    final overLimit = downloads
+            .where((d) => d.status == DownloadStatus.downloading)
+            .length >=
+        maxConcurrentDownloads;
+    final task = DownloadTask(
+      id: id,
+      title: media.title?.isNotEmpty == true ? media.title! : title,
+      url: media.url,
+      filePath: savePath,
+      thumbnailAsset: thumbnailAsset,
+      quality: 'Audio only',
+      format: ext.toUpperCase(),
+      totalBytes: 0,
+      downloadedBytes: 0,
+      progress: 0,
+      status: overLimit ? DownloadStatus.queued : DownloadStatus.downloading,
+      createdAt: _nowStamp(),
+      isPrivate: isPrivate,
+      durationSec: durationSec,
+      source: 'audio',
+    );
+
+    downloads.insert(0, task);
+    await _saveList(_kDownloads, downloads, (d) => d.toJson());
+    notifyListeners();
+
+    if (!overLimit) _launchTask(task);
+    unawaited(_syncDownloadService());
     return DownloadStartOutcome.started;
   }
 

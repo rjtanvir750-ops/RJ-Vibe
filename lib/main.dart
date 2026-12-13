@@ -19,6 +19,7 @@ import 'screens/profile_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/status_saver_screen.dart';
+import 'screens/tools_screen.dart';
 import 'screens/sub_screens.dart';
 import 'screens/video_player_screen.dart';
 import 'state/app_state.dart';
@@ -182,6 +183,7 @@ class _RJVibeAppState extends State<RJVibeApp> with WidgetsBindingObserver {
           '/': (context) => const SplashScreen(),
           '/main': (context) => const MainNavigationShell(),
           '/player': (context) => const VideoPlayerScreen(),
+          '/tools': (context) => const ToolsScreen(),
           '/vault': (context) => const PrivateVaultScreen(),
           '/status-saver': (context) => const StatusSaverScreen(),
           '/profile': (context) => const ProfileScreen(),
@@ -251,7 +253,7 @@ class MainNavigationShell extends StatelessWidget {
                   _navItem(
                     state,
                     Icons.download_rounded,
-                    state.tr('Downloads', 'ডাউনলোড'),
+                    state.tr('My Files', 'ফাইল'),
                     1,
                     badgeCount: state.activeDownloadCount,
                   ),

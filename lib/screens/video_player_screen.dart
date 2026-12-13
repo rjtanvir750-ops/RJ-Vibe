@@ -14,6 +14,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../data/seed_data.dart';
 import '../models/app_models.dart';
+import '../services/youtube_service.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
@@ -56,6 +57,15 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   String _cueText = '';
   int _lastSavedMs = 0;
 
+  // Page details (views, likes, channel, comments, up next).
+  RemoteVideoInfo? _info;
+  List<YoutubeSearchResult> _related = const [];
+  List<RemoteComment> _comments = const [];
+  bool _commentsLoading = false;
+  bool _commentsLoaded = false;
+  bool _liked = false;
+  bool _disliked = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -75,6 +85,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       );
     }
     _setupPlayer();
+    if (!_args!.isLocalFile) {
+      unawaited(_loadDetails(_state!));
+    }
   }
 
   Future<void> _setupPlayer() async {
@@ -462,83 +475,525 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           ],
           if (_isWebMode) _buildWebActions(state),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(args.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
                 Text(
-                  args.isLocalFile
-                      ? state.tr('Offline Local Media', 'অফলাইন লোকাল মিডিয়া')
-                      : (Uri.tryParse(args.url)?.host ?? ''),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  args.title,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, height: 1.3),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _metaLine(state, args),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
+                    ),
+                    if (_info != null && !args.isLocalFile)
+                      GestureDetector(
+                        onTap: () => _showDetailsSheet(state),
+                        child: Text(
+                          state.tr('Details', 'বিস্তারিত') + ' ›',
+                          style: const TextStyle(
+                            color: Color(0xFFEF4444),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _actionBtn(
-                saved ? Icons.bookmark : Icons.bookmark_add_outlined,
-                saved ? state.tr('Saved', 'সেভড') : state.tr('Save', 'সেভ'),
-                () {
-                  state.toggleWatchLater(
-                    title: args.title,
-                    url: args.url,
-                    thumbnailAsset: args.thumbnailAsset,
-                    durationSec: args.durationSec,
-                  );
-                },
-                isPrimary: saved,
+          if (_info != null && _info!.uploader.isNotEmpty) _buildChannelRow(state),
+          _buildActionRow(state, saved, args),
+          if (!args.isLocalFile) _buildCommentsCard(state),
+          if (_related.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+              child: Text(
+                state.tr('Up next', 'পরবর্তী'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
-              _actionBtn(
-                Icons.public,
-                state.tr('Browser', 'ব্রাউজার'),
-                () {
-                  Navigator.pop(context);
-                  state.openInAppBrowser(args.url);
-                },
-              ),
-              if (!_isWebMode)
-                _actionBtn(
-                  _audioOnly ? Icons.videocam : Icons.headphones,
-                  _audioOnly ? state.tr('Video', 'ভিডিও') : state.tr('Audio', 'অডিও'),
-                  () => setState(() => _audioOnly = !_audioOnly),
-                  isPrimary: _audioOnly,
-                ),
-              if (!_isWebMode && !_audioOnly && state.pipMode)
-                _actionBtn(
-                  Icons.picture_in_picture_alt,
-                  state.tr('PiP', 'পিআইপি'),
-                  () => _enterSystemPipOrMini(state),
-                ),
-              if (!_isWebMode && !_audioOnly)
-                _actionBtn(
-                  Icons.layers_rounded,
-                  state.tr('Overlay', 'ওভারলে'),
-                  () => _openOverlay(state),
-                ),
-              if (!args.isLocalFile)
-                _actionBtn(
-                  Icons.download,
-                  state.tr('Download', 'ডাউনলোড'),
-                  () => showDownloadOptionsSheet(
-                    context,
-                    title: args.title,
-                    url: args.url,
-                    thumbnailAsset: args.thumbnailAsset,
-                    durationSec: args.durationSec,
-                  ),
-                  isPrimary: true,
-                ),
-            ],
-          ),
+            ),
+            ..._related.map((r) => _buildRelatedTile(state, r)),
+          ],
           const SizedBox(height: 20),
         ],
+      ),
+    );
+  }
+
+  Future<void> _loadDetails(AppState state) async {
+    final args = _args;
+    if (args == null) return;
+    final info = await state.fetchRemoteInfo(args.url);
+    if (!mounted) return;
+    setState(() => _info = info);
+    unawaited(_loadRelated(state));
+  }
+
+  Future<void> _loadRelated(AppState state) async {
+    final args = _args;
+    if (args == null) return;
+    final query = (_info?.uploader.isNotEmpty == true)
+        ? _info!.uploader
+        : args.title.split(' ').take(5).join(' ');
+    if (query.trim().isEmpty) return;
+    try {
+      final results = await state.searchYoutubeVideos(query).timeout(
+            const Duration(seconds: 12),
+          );
+      if (!mounted) return;
+      setState(() {
+        _related = results
+            .where((r) => r.url != args.url && r.id != extractYouTubeId(args.url))
+            .take(8)
+            .toList();
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadComments(AppState state) async {
+    if (_commentsLoading || _commentsLoaded) return;
+    final args = _args;
+    if (args == null) return;
+    setState(() => _commentsLoading = true);
+    final list = await state.fetchComments(args.url, limit: 5);
+    if (!mounted) return;
+    setState(() {
+      _comments = list;
+      _commentsLoading = false;
+      _commentsLoaded = true;
+    });
+  }
+
+  String _metaLine(AppState state, PlayerRouteArgs args) {
+    if (args.isLocalFile) {
+      return state.tr('Offline Local Media', 'অফলাইন লোকাল মিডিয়া');
+    }
+    final info = _info;
+    if (info == null) {
+      return Uri.tryParse(args.url)?.host ?? '';
+    }
+    final parts = <String>[
+      if (info.viewCount > 0)
+        '${formatCount(info.viewCount)} ${state.tr('views', 'ভিউ')}',
+      if (info.uploadDate.isNotEmpty) relativeFromYmd(info.uploadDate),
+    ];
+    if (parts.isEmpty) {
+      return Uri.tryParse(args.url)?.host ?? '';
+    }
+    return parts.join(' • ');
+  }
+
+  Widget _buildChannelRow(AppState state) {
+    final info = _info!;
+    final likeCount = info.likeCount + (_liked ? 1 : 0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: const Color(0xFF27272E),
+            child: Text(
+              info.uploader.isNotEmpty ? info.uploader[0].toUpperCase() : 'R',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  info.uploader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                if (info.followerCount > 0)
+                  Text(
+                    '${formatCount(info.followerCount)} ${state.tr('subscribers', 'সাবস্ক্রাইবার')}',
+                    style: const TextStyle(color: Colors.grey, fontSize: 11.5),
+                  ),
+              ],
+            ),
+          ),
+          _likeChip(
+            icon: _liked ? Icons.thumb_up : Icons.thumb_up_outlined,
+            label: likeCount > 0 ? formatCount(likeCount) : state.tr('Like', 'লাইক'),
+            active: _liked,
+            onTap: () => setState(() {
+              _liked = !_liked;
+              if (_liked) _disliked = false;
+            }),
+          ),
+          const SizedBox(width: 6),
+          _likeChip(
+            icon: _disliked ? Icons.thumb_down : Icons.thumb_down_outlined,
+            label: '',
+            active: _disliked,
+            onTap: () => setState(() {
+              _disliked = !_disliked;
+              if (_disliked) _liked = false;
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _likeChip({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? 10 : 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1F1F24),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: active ? const Color(0xFFEF4444) : Colors.white,
+            ),
+            if (label.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: active ? const Color(0xFFEF4444) : Colors.white,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionRow(AppState state, bool saved, PlayerRouteArgs args) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _actionBtn(
+            saved ? Icons.bookmark : Icons.bookmark_add_outlined,
+            state.tr('Save', 'সেভ'),
+            () {
+              state.toggleWatchLater(
+                title: args.title,
+                url: args.url,
+                thumbnailAsset: args.thumbnailAsset,
+                durationSec: args.durationSec,
+              );
+            },
+            isPrimary: saved,
+          ),
+          if (!_isWebMode)
+            _actionBtn(
+              Icons.picture_in_picture_alt_rounded,
+              state.tr('Popup', 'পপআপ'),
+              () => _openOverlay(state),
+            ),
+          if (!_isWebMode)
+            _actionBtn(
+              _audioOnly ? Icons.videocam : Icons.headphones,
+              state.tr('Play Audio', 'অডিও'),
+              () => setState(() => _audioOnly = !_audioOnly),
+              isPrimary: _audioOnly,
+            ),
+          if (!_isWebMode && state.pipMode)
+            _actionBtn(
+              Icons.picture_in_picture_alt_rounded,
+              state.tr('PiP', 'পিআইপি'),
+              () => _enterSystemPipOrMini(state),
+            ),
+          _actionBtn(
+            Icons.ios_share_rounded,
+            state.tr('Share', 'শেয়ার'),
+            () => _share(args),
+          ),
+          if (!args.isLocalFile)
+            _actionBtn(
+              Icons.download_rounded,
+              state.tr('Download', 'ডাউনলোড'),
+              () => showDownloadOptionsSheet(
+                context,
+                title: args.title,
+                url: args.url,
+                thumbnailAsset: args.thumbnailAsset,
+                durationSec: args.durationSec,
+              ),
+              isPrimary: true,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _share(PlayerRouteArgs args) async {
+    try {
+      await const MethodChannel('rjvibe/share').invokeMethod<String>(
+        'shareText',
+        {
+          'title': args.title,
+          'url': args.url,
+        },
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(context, _state!.tr('Could not open the share sheet.', 'শেয়ার শিট খোলা যায়নি।'), isError: true);
+    }
+  }
+
+  void _showDetailsSheet(AppState state) {
+    final info = _info;
+    if (info == null) return;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1A20),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.5,
+        maxChildSize: 0.9,
+        builder: (_, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.all(18),
+          children: [
+            Text(
+              _args?.title ?? '',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              [
+                if (info.viewCount > 0)
+                  '${formatCount(info.viewCount)} ${state.tr('views', 'ভিউ')}',
+                if (info.likeCount > 0)
+                  '${formatCount(info.likeCount)} ${state.tr('likes', 'লাইক')}',
+                if (info.uploadDate.isNotEmpty) relativeFromYmd(info.uploadDate),
+              ].join(' • '),
+              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              info.description.isEmpty
+                  ? state.tr('No description.', 'কোনো বিবরণ নেই।')
+                  : info.description,
+              style: const TextStyle(fontSize: 13, height: 1.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCommentsCard(AppState state) {
+    final count = _info?.commentCount ?? 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A1A20),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  state.tr('Comments', 'কমেন্ট'),
+                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                ),
+                if (count > 0) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF27272E),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      formatCount(count),
+                      style: const TextStyle(fontSize: 11, color: Colors.white70),
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                if (_commentsLoading)
+                  const SizedBox(
+                    height: 14,
+                    width: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_comments.isNotEmpty) ...[
+              for (final c in _comments.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        radius: 13,
+                        backgroundColor: const Color(0xFF27272E),
+                        child: Text(
+                          c.author.isNotEmpty ? c.author[0].toUpperCase() : '?',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              c.author,
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                            ),
+                            Text(
+                              c.text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ] else if (!_commentsLoading && !_commentsLoaded)
+              GestureDetector(
+                onTap: () => _loadComments(state),
+                child: Text(
+                  state.tr('Load top comments', 'টপ কমেন্ট লোড করুন'),
+                  style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12),
+                ),
+              )
+            else if (!_commentsLoading)
+              Text(
+                state.tr('No comments available.', 'কোনো কমেন্ট পাওয়া যায়নি।'),
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRelatedTile(AppState state, YoutubeSearchResult r) {
+    return InkWell(
+      onTap: () => Navigator.pushNamed(
+        context,
+        '/player',
+        arguments: PlayerRouteArgs(
+          title: r.title,
+          url: r.url,
+          durationSec: r.durationSec,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 130,
+                height: 74,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      r.thumbnailUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (c, e, st) => Container(color: const Color(0xFF27272E)),
+                    ),
+                    if (r.durationSec > 0)
+                      Positioned(
+                        right: 4,
+                        bottom: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.8),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            formatDuration(r.durationSec),
+                            style: const TextStyle(fontSize: 9.5),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    r.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.25),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    [
+                      r.author,
+                      if (r.viewsText.isNotEmpty) r.viewsText,
+                    ].join(' • '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.grey, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: state.tr('Download', 'ডাউনলোড'),
+              icon: const Icon(Icons.download_outlined, size: 19, color: Colors.white70),
+              onPressed: () => showDownloadOptionsSheet(
+                context,
+                title: r.title,
+                url: r.url,
+                thumbnailUrl: r.thumbnailUrl,
+                durationSec: r.durationSec,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

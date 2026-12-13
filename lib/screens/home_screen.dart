@@ -7,7 +7,6 @@ import '../state/app_state.dart';
 import '../services/youtube_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/download_sheet.dart';
-import '../widgets/hero_video.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -46,7 +45,6 @@ class _HomeScreenState extends State<HomeScreen> {
   List<YoutubeSearchResult> _freshVideos = const [];
   bool _freshLoading = true;
   int _topicIndex = 0;
-  int _heroIndex = 0;
 
   @override
   void dispose() {
@@ -90,25 +88,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Pull-to-refresh / refresh button: next topic, reshuffled feed,
-  /// next hero clip — so Home looks new every time.
+  /// Pull-to-refresh / refresh button: next topic + reshuffled feed,
+  /// so Home looks new every time.
   Future<void> _refreshHome(AppState state) async {
     _topicIndex++;
-    _heroIndex = (_heroIndex + 1) % heroPreviewUrls.length;
     setState(() {});
     await _loadFreshVideos(state);
-  }
-
-  void _openHero(BuildContext context) {
-    Navigator.pushNamed(
-      context,
-      '/player',
-      arguments: const PlayerRouteArgs(
-        title: heroPreviewTitle,
-        url: heroPreviewUrl,
-        durationSec: 15,
-      ),
-    );
   }
 
   void _handleSearchOrUrlSubmit(BuildContext context, AppState state, String raw) {
@@ -381,11 +366,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: state.tr('Refresh — new videos', 'রিফ্রেশ — নতুন ভিডিও'),
-            icon: const Icon(Icons.refresh),
-            onPressed: () => _refreshHome(state),
-          ),
-          IconButton(
             tooltip: state.tr('Search or Paste URL', 'খুঁজুন বা লিংক দিন'),
             icon: Icon(_showSearch ? Icons.close : Icons.search),
             onPressed: () {
@@ -398,12 +378,14 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           IconButton(
-            tooltip: state.tr('Switch Language', 'ভাষা পরিবর্তন'),
-            icon: Text(
-              state.language == 'bn' ? 'বাং' : 'EN',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFFEF4444)),
-            ),
-            onPressed: () => state.setLanguage(state.language == 'bn' ? 'en' : 'bn'),
+            tooltip: state.tr('Refresh — new videos', 'রিফ্রেশ — নতুন ভিডিও'),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => _refreshHome(state),
+          ),
+          IconButton(
+            tooltip: state.tr('Tools & Playlists', 'টুলস ও প্লেলিস্ট'),
+            icon: const Icon(Icons.grid_view_rounded),
+            onPressed: () => Navigator.pushNamed(context, '/tools'),
           ),
           Stack(
             alignment: Alignment.center,
@@ -441,12 +423,6 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
         padding: const EdgeInsets.only(bottom: 110),
         children: [
-          if (!_searching && _ytResults.isEmpty)
-            HeroVideo(
-              key: ValueKey(_heroIndex),
-              url: heroPreviewUrls[_heroIndex],
-              onOpen: () => _openHero(context),
-            ),
           if (_showSearch)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -512,9 +488,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ..._ytResults.map((r) => _buildYtResultCard(context, state, r)),
           ],
 
-          // 12 Media Categories
+          // Media categories (For you / Subscriptions / Shorts / Music ...)
           SizedBox(
-            height: 48,
+            height: 54,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -532,16 +508,33 @@ class _HomeScreenState extends State<HomeScreen> {
                     _loadFreshVideos(state);
                   },
                   child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                    padding: const EdgeInsets.fromLTRB(6, 4, 14, 4),
                     decoration: BoxDecoration(
                       color: isSelected ? Colors.white : const Color(0xFF1F1F24),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: isSelected ? Colors.white : Colors.white10,
+                      ),
                     ),
                     child: Row(
                       children: [
-                        Icon(cat.icon, size: 16, color: isSelected ? Colors.black : cat.color),
-                        const SizedBox(width: 6),
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isSelected
+                                ? const Color(0xFFEF4444).withValues(alpha: 0.12)
+                                : const Color(0xFF27272E),
+                          ),
+                          child: Icon(
+                            cat.icon,
+                            size: 14,
+                            color: isSelected ? const Color(0xFFEF4444) : cat.color,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
                         Text(
                           cat.name,
                           style: TextStyle(

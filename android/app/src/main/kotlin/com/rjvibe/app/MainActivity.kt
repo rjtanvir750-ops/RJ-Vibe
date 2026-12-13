@@ -243,25 +243,68 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rjvibe/ytdlp")
             .setMethodCallHandler { call, result ->
-                if (call.method == "extract") {
-                    val url = call.argument<String>("url") ?: ""
-                    val cookie = call.argument<String>("cookie")
-                    Thread {
-                        try {
-                            if (!Python.isStarted()) {
-                                Python.start(AndroidPlatform(this@MainActivity))
-                            }
-                            val py = Python.getInstance()
-                            val module = py.getModule("yt_extract")
-                            val out = module.callAttr("extract", url, cookie)
-                            val json = out.toString()
-                            runOnUiThread { result.success(json) }
-                        } catch (e: Exception) {
-                            runOnUiThread {
-                                result.success("{" + "\"error\":\"" + (e.message ?: "python error").replace("\"", "'") + "\"}")
-                            }
+                if (call.method != "extract" &&
+                    call.method != "playlist" &&
+                    call.method != "comments"
+                ) {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val method = call.method
+                val url = call.argument<String>("url") ?: ""
+                val cookie = call.argument<String>("cookie")
+                val limit = call.argument<Int>("limit") ?: 0
+                Thread {
+                    try {
+                        if (!Python.isStarted()) {
+                            Python.start(AndroidPlatform(this@MainActivity))
                         }
-                    }.start()
+                        val py = Python.getInstance()
+                        val module = py.getModule("yt_extract")
+                        val out = when (method) {
+                            "playlist" -> module.callAttr(
+                                "playlist",
+                                url,
+                                cookie,
+                                if (limit > 0) limit else 100,
+                            )
+                            "comments" -> module.callAttr(
+                                "comments",
+                                url,
+                                cookie,
+                                if (limit > 0) limit else 5,
+                            )
+                            else -> module.callAttr("extract", url, cookie)
+                        }
+                        val json = out.toString()
+                        runOnUiThread { result.success(json) }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            result.success("{" + "\"error\":\"" + (e.message ?: "python error").replace("\"", "'") + "\"}")
+                        }
+                    }
+                }.start()
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rjvibe/share")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "shareText") {
+                    try {
+                        val title = call.argument<String>("title") ?: ""
+                        val url = call.argument<String>("url") ?: ""
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, title)
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                if (url.isNotEmpty()) "$title\n$url" else title
+                            )
+                        }
+                        startActivity(Intent.createChooser(send, "Share"))
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
                 } else {
                     result.notImplemented()
                 }

@@ -517,6 +517,54 @@ class PageMediaExtractor {
     return null;
   }
 
+  /// Audio-only stream (best bitrate) for "Music Playlist" downloads.
+  Future<ExtractedMedia?> extractAudioOnly(
+    String pageUrl, {
+    String? cookieHeader,
+  }) async {
+    final fn = ytdlpExtract;
+    if (fn == null) return null;
+    String? raw;
+    try {
+      raw = await fn(pageUrl, cookieHeader);
+    } catch (_) {
+      return null;
+    }
+    if (raw == null || raw.isEmpty) return null;
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return null;
+    }
+    if (decoded is! Map || decoded['error'] != null) return null;
+    final formats = decoded['formats'];
+    if (formats is! List) return null;
+    Map? bestAudio;
+    int bestTbr = 0;
+    for (final f in formats) {
+      if (f is! Map) continue;
+      final furl = f['url']?.toString();
+      if (furl == null || furl.isEmpty) continue;
+      final vc = f['vcodec']?.toString() ?? '';
+      final ac = f['acodec']?.toString() ?? '';
+      final hasV = vc.isNotEmpty && vc != 'none';
+      final hasA = ac.isNotEmpty && ac != 'none';
+      if (!hasA || hasV) continue;
+      final tbr = (f['tbr'] as num?)?.toInt() ?? 0;
+      if (bestAudio == null || tbr > bestTbr) {
+        bestAudio = f;
+        bestTbr = tbr;
+      }
+    }
+    if (bestAudio == null) return null;
+    return ExtractedMedia(
+      url: bestAudio['url'].toString(),
+      isHls: false,
+      title: decoded['title']?.toString(),
+    );
+  }
+
   String _extOf(String url) {
     final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
     final dot = path.lastIndexOf('.');

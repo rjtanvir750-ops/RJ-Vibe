@@ -376,6 +376,91 @@ class AIModelEntry {
   });
 }
 
+/// Video metadata shown on the player page (views, likes, channel, date).
+class RemoteVideoInfo {
+  final String title;
+  final int viewCount;
+  final int likeCount;
+  final int commentCount;
+  final String uploadDate;
+  final String uploader;
+  final int followerCount;
+  final String thumbnail;
+  final String description;
+
+  const RemoteVideoInfo({
+    required this.title,
+    this.viewCount = 0,
+    this.likeCount = 0,
+    this.commentCount = 0,
+    this.uploadDate = '',
+    this.uploader = '',
+    this.followerCount = 0,
+    this.thumbnail = '',
+    this.description = '',
+  });
+
+  factory RemoteVideoInfo.fromJson(Map<String, dynamic> json) {
+    int count(dynamic v) => v is num ? v.toInt() : 0;
+    return RemoteVideoInfo(
+      title: json['title']?.toString() ?? '',
+      viewCount: count(json['view_count']),
+      likeCount: count(json['like_count']),
+      commentCount: count(json['comment_count']),
+      uploadDate: json['upload_date']?.toString() ?? '',
+      uploader: json['uploader']?.toString() ?? '',
+      followerCount: count(json['channel_follower_count']),
+      thumbnail: json['thumbnail']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+    );
+  }
+}
+
+/// One item of a playlist / channel / album.
+class PlaylistEntryItem {
+  final String id;
+  final String title;
+  final String url;
+  final int durationSec;
+  final String uploader;
+  final String thumbnailUrl;
+
+  const PlaylistEntryItem({
+    required this.id,
+    required this.title,
+    required this.url,
+    this.durationSec = 0,
+    this.uploader = '',
+    this.thumbnailUrl = '',
+  });
+
+  factory PlaylistEntryItem.fromJson(Map<String, dynamic> json) {
+    return PlaylistEntryItem(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      url: json['url']?.toString() ?? '',
+      durationSec: json['duration'] is num
+          ? (json['duration'] as num).toInt()
+          : int.tryParse('${json['duration']}') ?? 0,
+      uploader: json['uploader']?.toString() ?? '',
+      thumbnailUrl: json['thumbnail']?.toString() ?? '',
+    );
+  }
+}
+
+/// A comment on a video.
+class RemoteComment {
+  final String author;
+  final String text;
+  final int likes;
+
+  const RemoteComment({
+    required this.author,
+    required this.text,
+    this.likes = 0,
+  });
+}
+
 class PlayerRouteArgs {
   final String title;
   final String url;
