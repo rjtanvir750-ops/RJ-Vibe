@@ -71,6 +71,13 @@ jobs:
               if _m:
                   _agpVer = _m.group(1)
               at = 'buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath("com.android.tools.build:gradle:' + _agpVer + '")\n        classpath("com.chaquo.python:gradle:17.2.0")\n    }\n}\n\n' + at
+          # Permanent release signing: the keystore lives in the
+          # RJ_KEYSTORE_BASE64 secret, so every build has the same signature
+          # and new APKs install as updates over the old ones.
+          if 'signingConfigs {' not in at:
+              _sign = '    signingConfigs {\n        create("release") {\n            storeFile = file(System.getenv("RJ_KEYSTORE_PATH") ?: "rjvibe-release.jks")\n            storeType = "JKS"\n            storePassword = System.getenv("RJ_STORE_PASSWORD") ?: ""\n            keyAlias = System.getenv("RJ_KEY_ALIAS") ?: "rjvibe"\n            keyPassword = System.getenv("RJ_KEY_PASSWORD") ?: ""\n        }\n    }\n'
+              at = at.replace('    buildTypes {', _sign + '    buildTypes {', 1)
+          at = at.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
           open(ap, 'w').write(at)
           PYEOF2
           grep -q "KotlinCompile" android/build.gradle.kts || { echo >> android/build.gradle.kts; cat >> android/build.gradle.kts <<'EOF2'
@@ -92,8 +99,29 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test
 
+      - name: Decode signing keystore
+        env:
+          RJ_KEYSTORE_BASE64: ${{ secrets.RJ_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RJ_KEYSTORE_BASE64" ]; then
+            echo "::error::RJ_KEYSTORE_BASE64 secret is missing — refusing to build an un-updatable APK"
+            exit 1
+          fi
+          echo "$RJ_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rjvibe-release.jks"
+          ls -l "$RUNNER_TEMP/rjvibe-release.jks"
+
       - name: Build Release APK
+        env:
+          RJ_KEYSTORE_PATH: ${{ runner.temp }}/rjvibe-release.jks
+          RJ_STORE_PASSWORD: ${{ secrets.RJ_STORE_PASSWORD }}
+          RJ_KEY_ALIAS: ${{ secrets.RJ_KEY_ALIAS }}
+          RJ_KEY_PASSWORD: ${{ secrets.RJ_KEY_PASSWORD }}
         run: flutter build apk --release
+
+      - name: Verify APK signing
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload RJ Vibe APK
         uses: actions/upload-artifact@v4
