@@ -10,7 +10,7 @@ import '../data/seed_data.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
 
-const String appVersion = '1.7.0';
+const String appVersion = '1.7.1';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -594,7 +594,7 @@ class SettingsScreen extends StatelessWidget {
     String? error;
     try {
       final res = await Dio().get(
-        'https://api.github.com/repos/tanvirhossianr-creator/RJ-Vibe/releases/latest',
+        'https://api.github.com/repos/rjtanvir750-ops/RJ-Vibe/releases/latest',
         options: Options(
           headers: {'Accept': 'application/vnd.github+json'},
           receiveTimeout: const Duration(seconds: 12),
@@ -661,7 +661,7 @@ class SettingsScreen extends StatelessWidget {
             onPressed: () async {
               Navigator.pop(ctx);
               final uri = Uri.parse(
-                'https://github.com/tanvirhossianr-creator/RJ-Vibe/releases',
+                'https://github.com/rjtanvir750-ops/RJ-Vibe/releases',
               );
               if (await canLaunchUrl(uri)) {
                 await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -781,7 +781,7 @@ class SettingsScreen extends StatelessWidget {
         isError: true,
       );
       final uri = Uri.parse(
-        'https://github.com/tanvirhossianr-creator/RJ-Vibe/releases',
+        'https://github.com/rjtanvir750-ops/RJ-Vibe/releases',
       );
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -801,7 +801,7 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _shareApp(BuildContext context, AppState state) async {
     const text =
         'RJ Vibe — stream & download videos from any site. '
-        'https://github.com/tanvirhossianr-creator/RJ-Vibe';
+        'https://github.com/rjtanvir750-ops/RJ-Vibe';
     await Clipboard.setData(const ClipboardData(text: text));
     if (!context.mounted) return;
     showAppSnackBar(
