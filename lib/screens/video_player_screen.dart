@@ -85,9 +85,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       );
     }
     _setupPlayer();
-    if (!_args!.isLocalFile) {
-      _scheduleDetails(_state!);
-    }
   }
 
   /// Details are loaded a moment after the player starts so the extra
@@ -128,6 +125,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         _isWebMode = true;
         _webController = _buildWebController(_youTubeEmbedUrl(ytId, state));
         if (mounted) setState(() => _initialized = true);
+        if (ytId != null) _scheduleDetails(state);
         return;
       }
     }
@@ -194,6 +192,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       }
 
       if (mounted) setState(() => _initialized = true);
+      if (ytId != null) _scheduleDetails(state);
     } catch (e) {
       if (mounted) {
         setState(() {

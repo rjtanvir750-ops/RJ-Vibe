@@ -5,6 +5,7 @@ import '../data/seed_data.dart';
 import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
+import 'browser_screen.dart';
 
 class DownloadSettingsScreen extends StatefulWidget {
   const DownloadSettingsScreen({super.key});
@@ -948,8 +949,8 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount:
-                  (_source == 0 ? _websiteCategories : _githubCategories).length,
+              itemCount: (_source == 0 ? _websiteCategories : _githubCategories)
+                  .length,
               itemBuilder: (_, i) {
                 final cats = _source == 0
                     ? _websiteCategories
@@ -1039,11 +1040,12 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
                       },
                     ),
                     onTap: () {
-                      Navigator.popUntil(
+                      Navigator.push(
                         context,
-                        (r) => r.settings.name == '/main' || r.isFirst,
+                        MaterialPageRoute(
+                          builder: (_) => BrowserScreen(initialUrl: m.url),
+                        ),
                       );
-                      state.openInAppBrowser(m.url);
                     },
                   ),
                 );

@@ -23,7 +23,12 @@ class _BrowserTab {
 }
 
 class BrowserScreen extends StatefulWidget {
-  const BrowserScreen({super.key});
+  const BrowserScreen({super.key, this.initialUrl});
+
+  /// When set, the browser opens this URL immediately. Used by the AI and
+  /// 18+ directories so a tap always lands on the site instead of relying on
+  /// a tab-switch hand-off.
+  final String? initialUrl;
 
   @override
   State<BrowserScreen> createState() => _BrowserScreenState();
@@ -38,6 +43,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
   int _loadingProgress = 0;
   String _currentUrl = '';
   String _currentTitle = 'RJ Video Browser';
+  String? _webError;
+  bool _didApplyInitialUrl = false;
   String? _detectedMediaUrl;
   List<String> _mediaImages = [];
   List<String> _mediaCandidates = [];
@@ -95,6 +102,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
             tab.url = url;
             if (!mounted || !identical(_tab, tab)) return;
             setState(() {
+              _webError = null;
               _currentUrl = url;
               _addressController.text = url;
               _detectedMediaUrl = isDirectMediaUrl(url) ? url : null;
@@ -110,11 +118,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
             if (!tab.incognito) _attachedState?.recordHistory(url, title);
             if (!identical(_tab, tab)) return;
             setState(() {
+              _webError = null;
               _currentUrl = url;
               _currentTitle = title;
               _addressController.text = url;
             });
             _scanForVideoSources();
+          },
+          onWebResourceError: (error) {
+            if (!mounted || !identical(_tab, tab)) return;
+            if (error.isForMainFrame ?? true) {
+              setState(() {
+                _webError = error.description;
+                _loadingProgress = 0;
+              });
+            }
           },
           onNavigationRequest: (request) {
             // Share links like snssdk1233://aweme/... open an app, not a web
@@ -189,6 +207,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
       _attachedState?.addListener(_onStateChanged);
     }
     _checkPendingUrl();
+    final initial = widget.initialUrl;
+    if (!_didApplyInitialUrl && initial != null && initial.trim().isNotEmpty) {
+      _didApplyInitialUrl = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _navigateToInput(initial);
+      });
+    }
   }
 
   void _onStateChanged() {
@@ -295,6 +320,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     _tab.url = targetUrl;
     setState(() {
       _isWebViewOpen = true;
+      _webError = null;
       _currentUrl = targetUrl;
       _addressController.text = targetUrl;
       _detectedMediaUrl = isDirectMediaUrl(targetUrl) ? targetUrl : null;
@@ -813,6 +839,76 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 Offstage(
                   offstage: i != _activeTab,
                   child: WebViewWidget(controller: _controllerForTab(_tabs[i])),
+                ),
+              if (_webError != null)
+                Positioned.fill(
+                  child: Container(
+                    color: const Color(0xFF131317),
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.wifi_off_rounded,
+                          size: 48,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          state.tr(
+                            'This site could not load.',
+                            'এই সাইটটি লোড হয়নি।',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _webError!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFEF4444),
+                          ),
+                          onPressed: () {
+                            setState(() => _webError = null);
+                            wc.reload();
+                          },
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: Text(state.tr('Try again', 'আবার চেষ্টা')),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            final url = _currentUrl.isNotEmpty
+                                ? _currentUrl
+                                : _tab.url;
+                            if (url.isNotEmpty) {
+                              launchUrl(
+                                Uri.parse(url),
+                                mode: LaunchMode.externalApplication,
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.open_in_new, size: 18),
+                          label: Text(
+                            state.tr('Open in browser', 'ব্রাউজারে খুলুন'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -1545,13 +1641,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
           SwitchListTile(
             value: state.showAdultSites,
             activeColor: const Color(0xFFEF4444),
-            secondary: const Icon(
-              Icons.folder_special,
-              color: Colors.white70,
-            ),
-            title: Text(
-              state.tr('18+ adult folder', '১৮+ অ্যাডাল্ট ফোল্ডার'),
-            ),
+            secondary: const Icon(Icons.folder_special, color: Colors.white70),
+            title: Text(state.tr('18+ adult folder', '১৮+ অ্যাডাল্ট ফোল্ডার')),
             subtitle: Text(
               state.tr(
                 '50 sites · hidden by default',

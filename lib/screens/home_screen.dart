@@ -81,9 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final catId = feedCategories[_selectedCategory].id;
     final topics = _categoryTopics[catId] ?? _categoryTopics['for_you']!;
     final topic = topics[_topicIndex % topics.length];
-    if (mounted && _freshVideos.isEmpty) {
-      setState(() => _freshLoading = true);
-    }
+    if (mounted) setState(() => _freshLoading = true);
     try {
       // Data saver: fewer items per request so the feed appears fast even
       // on a slow connection.
@@ -93,11 +91,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ? await state.homeFeed()
           : await state
                 .searchYoutubeVideos(topic, limit: state.dataSaver ? 12 : 20)
-                .timeout(const Duration(seconds: 10));
+                .timeout(const Duration(seconds: 15));
       if (!mounted) return;
       final fresh = results.take(state.dataSaver ? 12 : 20).toList();
       setState(() {
-        _freshVideos = fresh;
+        // A failed/empty search must never wipe the videos already on
+        // screen; keep them until a real result arrives.
+        if (fresh.isNotEmpty) _freshVideos = fresh;
         _freshLoading = false;
       });
       if (fresh.isNotEmpty) state.cacheFeed(fresh);
@@ -707,6 +707,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
+                  if (_freshLoading && _freshVideos.isNotEmpty)
+                    const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFFEF4444),
+                      ),
+                    ),
                   if (!_freshLoading && _freshVideos.isNotEmpty)
                     Text(
                       '${_freshVideos.length} ${state.tr('videos', 'টি ভিডিও')}',

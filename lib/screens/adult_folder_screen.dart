@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/seed_data.dart';
 import '../state/app_state.dart';
 import '../utils/adult_gate.dart';
+import 'browser_screen.dart';
 
 /// Hidden browser folder with the built-in 18+ site list. It is only shown
 /// after the user confirms they are an adult and enables the folder.
@@ -66,9 +68,7 @@ class _AdultFolderScreenState extends State<AdultFolderScreen> {
                     backgroundColor: const Color(0xFFEF4444),
                   ),
                   onPressed: () => confirmAdultAccess(context, state),
-                  child: Text(
-                    state.tr('Show 18+ folder', '১৮+ ফোল্ডার দেখান'),
-                  ),
+                  child: Text(state.tr('Show 18+ folder', '১৮+ ফোল্ডার দেখান')),
                 ),
               ],
             ),
@@ -127,10 +127,7 @@ class _AdultFolderScreenState extends State<AdultFolderScreen> {
                         'Adults only (18+). Safe content filter still blocks these sites when it is on.',
                         'শুধু প্রাপ্তবয়স্কদের জন্য (১৮+)। সেফ কনটেন্ট ফিল্টার চালু থাকলে সাইটগুলো ব্লক থাকবে।',
                       ),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: Colors.grey,
-                      ),
+                      style: const TextStyle(fontSize: 10, color: Colors.grey),
                     ),
                   ),
                 ],
@@ -171,12 +168,17 @@ class _AdultFolderScreenState extends State<AdultFolderScreen> {
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
-                    Navigator.popUntil(
+                    Navigator.push(
                       context,
-                      (r) => r.settings.name == '/main' || r.isFirst,
+                      MaterialPageRoute(
+                        builder: (_) => BrowserScreen(initialUrl: site.url),
+                      ),
                     );
-                    state.openInAppBrowser(site.url);
                   },
+                  onLongPress: () => launchUrl(
+                    Uri.parse(site.url),
+                    mode: LaunchMode.externalApplication,
+                  ),
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(

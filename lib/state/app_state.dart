@@ -257,8 +257,7 @@ class AppState extends ChangeNotifier {
 
     language = _prefs?.getString(_kLanguage) ?? 'bn';
     profileName = _prefs?.getString(_kProfileName) ?? 'Tanvir Hossan Rashed';
-    profileEmail =
-        _prefs?.getString(_kProfileEmail) ?? 'rjtanvir750@gmail.com';
+    profileEmail = _prefs?.getString(_kProfileEmail) ?? 'rjtanvir750@gmail.com';
     preferredQuality = _prefs?.getString(_kPreferredQuality) ?? '1080p';
     preferredCodec = _prefs?.getString(_kPreferredCodec) ?? 'Default';
     autoSelectFormat = _prefs?.getBool(_kAutoSelectFormat) ?? true;
@@ -609,6 +608,12 @@ class AppState extends ChangeNotifier {
   void setShowAdultSites(bool enabled) {
     showAdultSites = enabled;
     _prefs?.setBool(_kShowAdultSites, enabled);
+    // The user explicitly confirmed 18+ access; keeping the Safe content
+    // filter on silently blocks every site in this folder, so turn it off.
+    if (enabled && safeContent) {
+      safeContent = false;
+      _prefs?.setBool(_kSafeContent, false);
+    }
     notifyListeners();
   }
 
@@ -904,7 +909,7 @@ class AppState extends ChangeNotifier {
     try {
       final hls = await _youtube
           .bestHlsPlaylistUrl(url, lowData: dataSaver)
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 7));
       if (hls != null && hls.isNotEmpty) return hls;
     } catch (_) {}
     return null;
@@ -927,12 +932,21 @@ class AppState extends ChangeNotifier {
     if (running != null) return running;
     final future =
         searchYoutubeVideos('trending today', limit: dataSaver ? 12 : 20)
-            .timeout(const Duration(seconds: 12))
+            .timeout(const Duration(seconds: 15))
             .then((items) {
-              if (items.isNotEmpty) cacheFeed(items);
+              if (items.isNotEmpty) {
+                cacheFeed(items);
+              } else {
+                // Do not cache an empty result forever: the next call (retry
+                // or pull-to-refresh) must be allowed to hit the network.
+                _homeFeedFuture = null;
+              }
               return items;
             })
-            .catchError((Object _) => const <YoutubeSearchResult>[]);
+            .catchError((Object _) {
+              _homeFeedFuture = null;
+              return const <YoutubeSearchResult>[];
+            });
     _homeFeedFuture = future;
     return future;
   }

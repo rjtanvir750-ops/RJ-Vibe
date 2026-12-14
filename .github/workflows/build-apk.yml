@@ -123,9 +123,15 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
           "$BUILD_TOOLS/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
 
+      - name: Read app version
+        id: ver
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //' | cut -d+ -f1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Upload RJ Video APK
         uses: actions/upload-artifact@v4
         with:
-          name: RJ-Video-v1.8.0-APK
+          name: RJ-Video-v${{ steps.ver.outputs.version }}-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
