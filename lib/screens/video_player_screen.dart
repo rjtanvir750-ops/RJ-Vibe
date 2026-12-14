@@ -225,7 +225,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   WebViewController _buildWebController(String url) {
-    final controller = WebViewController()
+    final controller = WebViewController();
+    controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
       ..setNavigationDelegate(
