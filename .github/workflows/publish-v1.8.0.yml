@@ -1,0 +1,35 @@
+name: Publish RJ Video v1.8.0 Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built APK from build run
+        uses: actions/download-artifact@v4
+        with:
+          name: RJ-Video-v1.8.0-APK
+          run-id: 49146084431
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+
+      - name: Rename APK
+        run: |
+          ls -lah apk
+          mv apk/app-release.apk apk/RJ-Video-v1.8.0-arm64-v8a.apk
+          ls -lh apk
+
+      - name: Create GitHub release with APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v1.8.0 apk/RJ-Video-v1.8.0-arm64-v8a.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "RJ Video v1.8.0 — ১০০ AI সাইট + ১০০ GitHub মডেল + লুকানো ১৮+ ফোল্ডার" \
+            --notes-file release-notes-v1.8.0.md
