@@ -915,6 +915,52 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// Last-resort native stream for videos whose YouTube embed is blocked
+  /// ("Video unavailable", error 152). Runs the bundled yt-dlp engine with
+  /// the browser cookies and returns a muxed (video+audio) stream URL that
+  /// the native player can play without the embed.
+  Future<String?> resolveYoutubeViaYtdlp(String url) async {
+    final cookie = await _browserCookieHeader(url);
+    final data = await _ytdlpBridge('extract', url, cookie: cookie);
+    final raw = data?['formats'];
+    if (raw is! List) return null;
+
+    final muxed = <Map<String, dynamic>>[];
+    for (final item in raw.whereType<Map>()) {
+      final f = item.cast<String, dynamic>();
+      final link = (f['url'] ?? '').toString();
+      if (!link.startsWith('http')) continue;
+      final vcodec = (f['vcodec'] ?? '').toString();
+      final acodec = (f['acodec'] ?? '').toString();
+      if (vcodec == 'none' || acodec == 'none') continue;
+      // Skip storyboard images and other non-playable pseudo formats.
+      final note = (f['format_note'] ?? '').toString().toLowerCase();
+      if (note.contains('storyboard')) continue;
+      muxed.add(f);
+    }
+    if (muxed.isEmpty) return null;
+
+    int heightOf(Map<String, dynamic> f) =>
+        f['height'] is num ? (f['height'] as num).toInt() : 0;
+    double tbrOf(Map<String, dynamic> f) =>
+        f['tbr'] is num ? (f['tbr'] as num).toDouble() : 0;
+
+    muxed.sort((a, b) {
+      final byHeight = heightOf(b).compareTo(heightOf(a));
+      if (byHeight != 0) return byHeight;
+      return tbrOf(b).compareTo(tbrOf(a));
+    });
+
+    // Data saver / slow networks: stay at 480p or below when possible.
+    final cap = dataSaver ? 480 : 720;
+    final capped = muxed.where((f) {
+      final h = heightOf(f);
+      return h > 0 && h <= cap;
+    }).toList();
+    final chosen = capped.isNotEmpty ? capped.first : muxed.first;
+    return chosen['url']?.toString();
+  }
+
   /// Fast watch-page metadata (views, likes, channel, description).
   Future<RemoteVideoInfo?> fetchVideoInfo(String url) =>
       _youtube.fetchVideoInfo(url);

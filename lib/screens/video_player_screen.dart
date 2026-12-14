@@ -47,6 +47,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   bool _audioOnly = false;
   bool _holdingForSpeed = false;
   bool _webLoading = true;
+  bool _embedBlocked = false;
+  bool _nativeFallbackLoading = false;
   String? _errorText;
   String? _webError;
   double _speed = 1.0;
@@ -98,6 +100,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   Future<void> _setupPlayer() async {
     final args = _args!;
     final state = _state ?? AppStateScope.of(context);
+    _embedBlocked = false;
+    _nativeFallbackLoading = false;
     final ytId = extractYouTubeId(args.url);
 
     state.recordWatch(
@@ -228,6 +232,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         NavigationDelegate(
           onPageFinished: (_) {
             if (mounted) setState(() => _webLoading = false);
+            if (url.contains('/embed/')) {
+              unawaited(_watchEmbedForErrors(controller));
+            }
           },
           onWebResourceError: (error) {
             if (!mounted) return;
@@ -252,6 +259,112 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       headers: const {'Referer': 'https://www.youtube.com/'},
     );
     return controller;
+  }
+
+  /// The embed player shows "Video unavailable" (error 152) when the owner
+  /// disabled embedding. The embed is a top-level page, so its text can be
+  /// read: watch for the error and offer a native fallback instead of a
+  /// dead-end YouTube screen.
+  Future<void> _watchEmbedForErrors(WebViewController controller) async {
+    for (var attempt = 0; attempt < 10; attempt++) {
+      await Future.delayed(const Duration(milliseconds: 1200));
+      if (!mounted || !_isWebMode || _embedBlocked) return;
+      try {
+        final raw = await controller.runJavaScriptReturningResult(
+          "document.body ? document.body.innerText : ''",
+        );
+        final text = raw.toString().toLowerCase();
+        final blocked =
+            text.contains('video unavailable') ||
+            text.contains('this video is unavailable') ||
+            text.contains('playback on other websites has been disabled') ||
+            text.contains('sign in to confirm');
+        if (blocked && mounted && _isWebMode) {
+          setState(() {
+            _embedBlocked = true;
+            _webLoading = false;
+          });
+          return;
+        }
+      } catch (_) {
+        return;
+      }
+    }
+  }
+
+  /// Resolves the video through the bundled yt-dlp engine and switches the
+  /// page from the blocked embed to the native player.
+  Future<void> _tryNativeFallback(AppState state) async {
+    if (_nativeFallbackLoading) return;
+    setState(() => _nativeFallbackLoading = true);
+    String? streamUrl;
+    try {
+      streamUrl = await state.resolveYoutubeViaYtdlp(_args!.url);
+    } catch (_) {
+      streamUrl = null;
+    }
+    if (!mounted) return;
+    if (streamUrl == null || streamUrl.isEmpty) {
+      setState(() => _nativeFallbackLoading = false);
+      showAppSnackBar(
+        context,
+        state.tr(
+          'Could not play it in the app. Open it on YouTube instead.',
+          'অ্যাপে চালানো যায়নি। ইউটিউবে খুলে দেখুন।',
+        ),
+      );
+      return;
+    }
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(streamUrl),
+      httpHeaders: {
+        'User-Agent': _desktopUA,
+        'Referer': 'https://www.youtube.com/',
+      },
+      videoPlayerOptions: VideoPlayerOptions(
+        mixWithOthers: state.backgroundPlay,
+        allowBackgroundPlayback: state.backgroundPlay,
+      ),
+    );
+    try {
+      await controller.initialize();
+      controller.setLooping(state.loopPlayback);
+      await controller.setPlaybackSpeed(_speed);
+      controller.addListener(_onVideoTick);
+      await controller.play();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _videoController = controller;
+        _playUrl = streamUrl;
+        _isWebMode = false;
+        _isYouTubeNative = true;
+        _embedBlocked = false;
+        _nativeFallbackLoading = false;
+        _webController = null;
+        _webError = null;
+        _initialized = true;
+        _audioOnly = false;
+      });
+      if (state.autoCaptions) {
+        _showCaptions = true;
+        unawaited(_loadCaptions(state));
+      }
+      _scheduleDetails(state);
+    } catch (_) {
+      await controller.dispose();
+      if (!mounted) return;
+      setState(() => _nativeFallbackLoading = false);
+      showAppSnackBar(
+        context,
+        state.tr(
+          'Could not play it in the app. Open it on YouTube instead.',
+          'অ্যাপে চালানো যায়নি। ইউটিউবে খুলে দেখুন।',
+        ),
+      );
+    }
   }
 
   Future<void> _loadCaptions(AppState state) async {
@@ -1220,6 +1333,67 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                               state.tr('Open in YouTube', 'ইউটিউবে খুলুন'),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_embedBlocked && !_webLoading && _webError == null)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.black87,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            state.tr(
+                              "This video can't play inside the app (embed blocked).",
+                              'এই ভিডিওটি অ্যাপের ভেতরে চলছে না (এমবেড বন্ধ)।',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          const SizedBox(height: 10),
+                          if (_nativeFallbackLoading)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 6),
+                              child: CircularProgressIndicator(
+                                color: Color(0xFFEF4444),
+                              ),
+                            )
+                          else
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEF4444),
+                                  ),
+                                  onPressed: () => _tryNativeFallback(state),
+                                  child: Text(
+                                    state.tr(
+                                      'Try in-app player',
+                                      'অ্যাপ প্লেয়ারে চেষ্টা',
+                                    ),
+                                  ),
+                                ),
+                                OutlinedButton(
+                                  onPressed: () => _openExternal(_args!.url),
+                                  child: Text(
+                                    state.tr(
+                                      'Open in YouTube',
+                                      'ইউটিউবে খুলুন',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
                     ),
