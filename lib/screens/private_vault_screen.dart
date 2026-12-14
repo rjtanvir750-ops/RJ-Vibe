@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
+import 'browser_screen.dart';
 
 class PrivateVaultScreen extends StatefulWidget {
   const PrivateVaultScreen({super.key});
@@ -289,9 +290,7 @@ class _PrivateVaultScreenState extends State<PrivateVaultScreen> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () {
-                  final url = entry.url;
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                  state.openInAppBrowser(url);
+                  openBrowserPage(context, entry.url);
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

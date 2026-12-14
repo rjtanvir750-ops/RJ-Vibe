@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/seed_data.dart';
+import '../screens/browser_screen.dart';
 import '../services/youtube_service.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
@@ -1001,10 +1002,9 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 child: Text(state.tr('Retry', 'আবার')),
               ),
               OutlinedButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  state.openInAppBrowser(widget.url);
-                },
+                onPressed: () =>
+                    Navigator.of(ctx)
+                        .pushReplacement(browserPageRoute(widget.url)),
                 child: Text(state.tr('Open in browser', 'ব্রাউজারে খুলুন')),
               ),
             ],
@@ -1044,10 +1044,8 @@ void _showServerOrBrowserHint(
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFEF4444),
           ),
-          onPressed: () {
-            Navigator.pop(ctx);
-            state.openInAppBrowser(url);
-          },
+          onPressed: () =>
+              Navigator.of(ctx).pushReplacement(browserPageRoute(url)),
           child: Text(
             state.tr('Open in Browser', 'ব্রাউজারে খুলুন'),
             style: const TextStyle(color: Colors.white),

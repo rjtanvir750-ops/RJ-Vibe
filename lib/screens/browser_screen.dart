@@ -1828,3 +1828,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 }
+
+/// Opens [url] in a full-screen in-app browser route. Unlike the bottom-tab
+/// hand-off this always lands on the requested site, from any screen.
+Future<void> openBrowserPage(BuildContext context, String url) {
+  return Navigator.of(context).push<void>(browserPageRoute(url));
+}
+
+/// The browser route used by [openBrowserPage] and by sheets that want to
+/// replace themselves instead of stacking another route.
+Route<void> browserPageRoute(String url) =>
+    MaterialPageRoute<void>(builder: (_) => BrowserScreen(initialUrl: url));

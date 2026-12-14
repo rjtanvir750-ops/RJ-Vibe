@@ -125,7 +125,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         _isWebMode = true;
         _webController = _buildWebController(_youTubeEmbedUrl(ytId, state));
         if (mounted) setState(() => _initialized = true);
-        if (ytId != null) _scheduleDetails(state);
+        _scheduleDetails(state);
         return;
       }
     }

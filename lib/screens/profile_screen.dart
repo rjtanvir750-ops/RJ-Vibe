@@ -4,6 +4,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../models/app_models.dart';
 import '../state/app_state.dart';
 import '../utils/formatters.dart';
+import 'browser_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -388,11 +389,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         state.toggleAccountSignedIn(acc.id);
                       } else {
                         state.toggleAccountSignedIn(acc.id);
-                        Navigator.popUntil(
-                          context,
-                          (r) => r.settings.name == '/main' || r.isFirst,
-                        );
-                        state.openInAppBrowser(acc.loginUrl);
+                        openBrowserPage(context, acc.loginUrl);
                       }
                     },
                     child: Text(

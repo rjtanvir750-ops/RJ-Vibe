@@ -773,11 +773,7 @@ class _SiteDirectoryScreenState extends State<SiteDirectoryScreen> {
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
-                    Navigator.popUntil(
-                      context,
-                      (r) => r.settings.name == '/main' || r.isFirst,
-                    );
-                    state.openInAppBrowser(portal.url);
+                    openBrowserPage(context, portal.url);
                   },
                   child: Container(
                     padding: const EdgeInsets.all(12),
