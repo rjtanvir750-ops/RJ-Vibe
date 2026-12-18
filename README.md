@@ -1,18 +1,37 @@
-# RJ Video (v1.2.6+1) — Flutter Android App
+name: Build RJFlix APK
 
-Pure Flutter Android app (`package: com.rjvibe.app`) with persistent state, native ExoPlayer media playback, in-app WebView browser with AdBlock filtering, real HTTP file downloader, PIN-protected Private Vault, 100+ media portals, and 50 Free AI Models directory.
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
 
-## Build APK Locally (PC / Android Studio / Flutter CLI)
-```bash
-flutter pub get
-flutter analyze --no-fatal-infos
-flutter test
-flutter build apk --release
-```
-Output APK:
-`build/app/outputs/flutter-apk/app-release.apk`
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-## Build APK in the Cloud (GitHub Actions)
-1. Upload the contents of this `flutter-app` folder (including `.github/workflows/build-apk.yml`) to a GitHub repository.
-2. Open the **Actions** tab on GitHub and run **Build RJ Video Android APK** (or push to `main`).
-3. Download the generated **RJ-Video-v1.7.2-APK** (`app-release.apk`) artifact on your Android phone and install it.
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: actions/setup-android@v2
+        with:
+          api-level: 33
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: RJFlix-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
