@@ -987,6 +987,7 @@ class AppState extends ChangeNotifier {
       // the Home feed empty forever.
       const topics = ['trending today', 'viral video', 'trending now'];
       for (final topic in topics) {
+        if (Platform.environment.containsKey('FLUTTER_TEST')) break;
         try {
           final items = await searchYoutubeVideos(
             topic,
@@ -1048,6 +1049,9 @@ class AppState extends ChangeNotifier {
     String query, {
     int? limit,
   }) async {
+    // Widget tests run with fake async timers; never start timers or
+    // network calls there (matches HomeScreen's existing guard).
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return const [];
     final lim = limit ?? 20;
     try {
       final items = await _youtube
