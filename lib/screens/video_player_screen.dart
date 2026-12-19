@@ -52,6 +52,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   String? _errorText;
   String? _webError;
   double _speed = 1.0;
+  Timer? _sleepTimer;
+  int _sleepMinutesLeft = 0;
   String? _playUrl;
   bool _isYouTubeNative = false;
   bool _showCaptions = false;
@@ -454,7 +456,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         width: 340,
         gravity: SystemWindowGravity.BOTTOM,
         prefMode: SystemWindowPrefMode.OVERLAY,
-        notificationTitle: 'RJ Video',
+        notificationTitle: 'RJFlix',
         notificationBody: args.title,
       );
     } catch (_) {}
@@ -508,6 +510,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   @override
   void dispose() {
+    _sleepTimer?.cancel();
     _state?.savePlaybackPosition(
       _args?.url ?? '',
       _videoController?.value.position.inMilliseconds ?? 0,
@@ -538,6 +541,31 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     _videoController?.setPlaybackSpeed(_speed);
   }
 
+  /// Sleep timer: cycles Off -> 15 -> 30 -> 60 minutes, then pauses.
+  void _cycleSleepTimer(AppState state) {
+    const options = [0, 15, 30, 60];
+    final idx = (options.indexOf(_sleepMinutesLeft) + 1) % options.length;
+    final minutes = options[idx];
+    _sleepTimer?.cancel();
+    setState(() => _sleepMinutesLeft = minutes);
+    if (minutes > 0) {
+      _sleepTimer = Timer(Duration(minutes: minutes), () async {
+        await _videoController?.pause();
+        _sleepTimer = null;
+        if (mounted) setState(() => _sleepMinutesLeft = 0);
+      });
+    }
+    showAppSnackBar(
+      context,
+      minutes == 0
+          ? state.tr('Sleep timer off', 'স্লিপ টাইমার বন্ধ')
+          : state.tr(
+              'Playback stops in $minutes min',
+              '$minutes মিনিটে প্লেব্যাক বন্ধ হবে',
+            ),
+    );
+  }
+
   Future<void> _openExternal(String url) async {
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
@@ -563,7 +591,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         title: const Text(
-          'RJ Video Player',
+          'RJFlix Player',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
@@ -577,6 +605,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+            ),
+          if (!_isWebMode && _videoController != null)
+            IconButton(
+              tooltip: state.tr('Sleep timer', 'স্লিপ টাইমার'),
+              icon: Icon(
+                _sleepMinutesLeft > 0 ? Icons.bedtime : Icons.bedtime_outlined,
+                color: _sleepMinutesLeft > 0
+                    ? const Color(0xFFEF4444)
+                    : Colors.white70,
+                size: 20,
+              ),
+              onPressed: () => _cycleSleepTimer(state),
             ),
           IconButton(
             tooltip: state.tr('Download', 'ডাউনলোড'),

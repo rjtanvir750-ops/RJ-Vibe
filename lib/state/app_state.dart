@@ -59,6 +59,8 @@ class AppState extends ChangeNotifier {
   static const _kShowAdultSites = 'rjv_show_adult_sites';
   static const _kDataSaver = 'rjv_data_saver';
   static const _kFeedCache = 'rjv_feed_cache';
+  static const _kSearchHistory = 'rjv_search_history';
+  static const _kAiFavourites = 'rjv_ai_favourites';
   static const _kKeepScreenOn = 'rjv_keep_screen_on';
   static const _kLoopPlayback = 'rjv_loop_playback';
   static const _kDefaultSpeed = 'rjv_default_speed';
@@ -167,6 +169,8 @@ class AppState extends ChangeNotifier {
   List<BrowserEntry> browserHistory = [];
   List<BrowserEntry> bookmarks = [];
   List<WatchHistoryItem> watchHistory = [];
+  List<String> searchHistory = [];
+  Set<String> aiFavourites = {};
   List<SiteAccount> siteAccounts = List<SiteAccount>.from(defaultSiteAccounts);
   // Private 18+ sites inside the Vault: up to 50 links the user adds
   // themselves. Nothing is bundled into the app; these stay on-device
@@ -328,6 +332,8 @@ class AppState extends ChangeNotifier {
     vaultSites = _decodeList(_kVaultSites, BrowserEntry.fromJson);
     customShortcuts = _decodeList(_kCustomShortcuts, BrowserEntry.fromJson);
     watchHistory = _decodeList(_kWatchHistory, WatchHistoryItem.fromJson);
+    searchHistory = _prefs?.getStringList(_kSearchHistory) ?? [];
+    aiFavourites = (_prefs?.getStringList(_kAiFavourites) ?? []).toSet();
 
     final savedPositions = _prefs?.getString(_kPlaybackPositions);
     if (savedPositions != null && savedPositions.isNotEmpty) {
@@ -862,7 +868,7 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------------------
   Future<Directory> downloadsDirectory() async {
     if (await isAllFilesAccessGranted()) {
-      final pub = Directory('/storage/emulated/0/Download/RJ Video');
+      final pub = Directory('/storage/emulated/0/Download/RJFlix');
       try {
         if (!await pub.exists()) await pub.create(recursive: true);
         return pub;
@@ -875,7 +881,7 @@ class AppState extends ChangeNotifier {
       base = null;
     }
     base ??= await getApplicationDocumentsDirectory();
-    final dir = Directory('${base.path}/RJ Video');
+    final dir = Directory('${base.path}/RJFlix');
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -976,23 +982,25 @@ class AppState extends ChangeNotifier {
   Future<List<YoutubeSearchResult>> homeFeed() {
     final running = _homeFeedFuture;
     if (running != null) return running;
-    final future =
-        searchYoutubeVideos('trending today', limit: dataSaver ? 12 : 20)
-            .timeout(const Duration(seconds: 15))
-            .then((items) {
-              if (items.isNotEmpty) {
-                cacheFeed(items);
-              } else {
-                // Do not cache an empty result forever: the next call (retry
-                // or pull-to-refresh) must be allowed to hit the network.
-                _homeFeedFuture = null;
-              }
-              return items;
-            })
-            .catchError((Object _) {
-              _homeFeedFuture = null;
-              return const <YoutubeSearchResult>[];
-            });
+    final future = () async {
+      // Try a few topics in turn: one blocked/empty query must not leave
+      // the Home feed empty forever.
+      const topics = ['trending today', 'viral video', 'trending now'];
+      for (final topic in topics) {
+        try {
+          final items = await searchYoutubeVideos(
+            topic,
+            limit: dataSaver ? 12 : 20,
+          ).timeout(const Duration(seconds: 20));
+          if (items.isNotEmpty) {
+            cacheFeed(items);
+            return items;
+          }
+        } catch (_) {}
+      }
+      _homeFeedFuture = null;
+      return cachedFeed;
+    }();
     _homeFeedFuture = future;
     return future;
   }
@@ -1033,10 +1041,72 @@ class AppState extends ChangeNotifier {
   }
 
   /// Searches videos for the Home page (results stay on Home, downloadable).
+  /// Primary path is youtube_explode; when YouTube blocks it (bot checks
+  /// are common on some networks) the bundled yt-dlp engine searches
+  /// instead, so the feed and search never end up permanently empty.
   Future<List<YoutubeSearchResult>> searchYoutubeVideos(
     String query, {
     int? limit,
-  }) => _youtube.searchVideos(query, limit: limit);
+  }) async {
+    final lim = limit ?? 20;
+    try {
+      final items = await _youtube
+          .searchVideos(query, limit: lim)
+          .timeout(const Duration(seconds: 12));
+      if (items.isNotEmpty) return items;
+    } catch (_) {}
+    final data = await _ytdlpBridge('search', query, limit: lim);
+    final raw = data?['entries'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .where((e) => (e['url'] ?? '').toString().isNotEmpty)
+        .map(
+          (e) => YoutubeSearchResult(
+            id: (e['id'] ?? '').toString(),
+            title: (e['title'] ?? '').toString(),
+            author: (e['uploader'] ?? '').toString(),
+            durationSec: (e['duration'] is num)
+                ? (e['duration'] as num).toInt()
+                : 0,
+            viewCount: (e['view_count'] is num)
+                ? (e['view_count'] as num).toInt()
+                : 0,
+            thumbnailUrl: (e['thumbnail'] ?? '').toString(),
+            url: (e['url'] ?? '').toString(),
+          ),
+        )
+        .where((v) => v.title.isNotEmpty)
+        .take(lim)
+        .toList();
+  }
+
+  void recordSearch(String query) {
+    final q = query.trim();
+    if (q.isEmpty) return;
+    searchHistory.removeWhere((s) => s.toLowerCase() == q.toLowerCase());
+    searchHistory.insert(0, q);
+    if (searchHistory.length > 20) {
+      searchHistory = searchHistory.sublist(0, 20);
+    }
+    _prefs?.setStringList(_kSearchHistory, searchHistory);
+    notifyListeners();
+  }
+
+  void clearSearchHistory() {
+    searchHistory = [];
+    _prefs?.remove(_kSearchHistory);
+    notifyListeners();
+  }
+
+  bool isAiFavourite(String key) => aiFavourites.contains(key);
+
+  void toggleAiFavourite(String key) {
+    if (!aiFavourites.remove(key)) aiFavourites.add(key);
+    _prefs?.setStringList(_kAiFavourites, aiFavourites.toList());
+    notifyListeners();
+  }
 
   String _extensionFromUrl(String url) {
     final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
@@ -2144,14 +2214,14 @@ class AppState extends ChangeNotifier {
         _dlServiceRunning = true;
         _lastServiceSyncMs = nowMs;
         await _dlServiceChannel.invokeMethod<dynamic>('start', {
-          'title': 'RJ Video downloading',
+          'title': 'RJFlix downloading',
           'text': first.title,
           'progress': pct,
         });
       } else if (nowMs - _lastServiceSyncMs > 1000) {
         _lastServiceSyncMs = nowMs;
         await _dlServiceChannel.invokeMethod<dynamic>('update', {
-          'title': 'RJ Video downloading',
+          'title': 'RJFlix downloading',
           'text': first.title,
           'progress': pct,
         });

@@ -245,7 +245,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method != "extract" &&
                     call.method != "playlist" &&
-                    call.method != "comments"
+                    call.method != "comments" &&
+                    call.method != "search"
                 ) {
                     result.notImplemented()
                     return@setMethodCallHandler
@@ -273,6 +274,12 @@ class MainActivity : FlutterActivity() {
                                 url,
                                 cookie,
                                 if (limit > 0) limit else 5,
+                            )
+                            "search" -> module.callAttr(
+                                "search",
+                                url,
+                                cookie,
+                                if (limit > 0) limit else 20,
                             )
                             else -> module.callAttr("extract", url, cookie)
                         }

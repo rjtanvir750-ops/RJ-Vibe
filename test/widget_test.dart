@@ -9,7 +9,7 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const RJVibeApp());
-    expect(find.text('RJ Video'), findsOneWidget);
+    expect(find.text('RJFlix'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 200));

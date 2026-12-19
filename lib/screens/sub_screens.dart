@@ -364,8 +364,8 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
               title: state.tr('Download path', 'ডাউনলোড পাথ'),
               subtitle: _allFilesGranted
                   ? state.tr(
-                      'Public Download/RJ Video folder',
-                      'পাবলিক Download/RJ Video ফোল্ডার',
+                      'Public Download/RJFlix folder',
+                      'পাবলিক Download/RJFlix ফোল্ডার',
                     )
                   : state.tr(
                       'Tap to allow the public Download folder',
@@ -469,8 +469,8 @@ class _DownloadSettingsScreenState extends State<DownloadSettingsScreen> {
           ),
           Text(
             state.tr(
-              'If you host the RJ Video Node/Express backend (with yt-dlp), enter its URL here to download YouTube/TikTok links through it.',
-              'আপনি যদি yt-dlp সহ RJ Video সার্ভার চালান, তাহলে তার URL এখানে দিলে YouTube/TikTok সরাসরি ডাউনলোড করা যাবে।',
+              'If you host the RJFlix Node/Express backend (with yt-dlp), enter its URL here to download YouTube/TikTok links through it.',
+              'আপনি যদি yt-dlp সহ RJFlix সার্ভার চালান, তাহলে তার URL এখানে দিলে YouTube/TikTok সরাসরি ডাউনলোড করা যাবে।',
             ),
             style: const TextStyle(color: Colors.grey, fontSize: 12),
           ),
@@ -855,6 +855,7 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
 
   static const _websiteCategories = [
     'All',
+    'Favourites',
     'Chat',
     'Search',
     'Image',
@@ -865,6 +866,7 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
   ];
   static const _githubCategories = [
     'All',
+    'Favourites',
     'LLM',
     'Frameworks',
     'Coding',
@@ -881,7 +883,11 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
     final state = AppStateScope.of(context);
     final q = _query.trim().toLowerCase();
     final filtered = _entries.where((m) {
-      final catOk = _category == 'All' || m.category == _category;
+      final favKey = '${_source == 0 ? 'ai' : 'gh'}:${m.url}';
+      final catOk =
+          _category == 'All' ||
+          (_category == 'Favourites' && state.isAiFavourite(favKey)) ||
+          m.category == _category;
       final qOk =
           q.isEmpty ||
           m.name.toLowerCase().contains(q) ||
@@ -956,7 +962,11 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ChoiceChip(
-                    label: Text(cat),
+                    label: Text(
+                      cat == 'Favourites'
+                          ? state.tr('Favourites', 'পছন্দ')
+                          : cat,
+                    ),
                     selected: active,
                     selectedColor: const Color(0xFFEF4444),
                     backgroundColor: const Color(0xFF1F1F24),
@@ -1022,17 +1032,21 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
                       '${m.provider} • ${m.description}',
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
                     ),
-                    trailing: IconButton(
-                      tooltip: 'Open externally',
-                      icon: const Icon(Icons.open_in_new, size: 18),
-                      onPressed: () async {
-                        final uri = Uri.parse(m.url);
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
+                    trailing: Builder(
+                      builder: (btnCtx) {
+                        final favKey = '${_source == 0 ? 'ai' : 'gh'}:${m.url}';
+                        final fav = state.isAiFavourite(favKey);
+                        return IconButton(
+                          tooltip: fav
+                              ? state.tr('Remove favourite', 'পছন্দ সরান')
+                              : state.tr('Add favourite', 'পছন্দে যোগ করুন'),
+                          icon: Icon(
+                            fav ? Icons.star : Icons.star_border,
+                            size: 20,
+                            color: fav ? Colors.amber : Colors.white70,
+                          ),
+                          onPressed: () => state.toggleAiFavourite(favKey),
+                        );
                       },
                     ),
                     onTap: () {
@@ -1042,6 +1056,17 @@ class _AIModelsDirectoryScreenState extends State<AIModelsDirectoryScreen> {
                           builder: (_) => BrowserScreen(initialUrl: m.url),
                         ),
                       );
+                    },
+                    onLongPress: () async {
+                      // Long-press is the deliberate "open outside" gesture;
+                      // a plain tap always stays inside the app browser.
+                      final uri = Uri.parse(m.url);
+                      if (await canLaunchUrl(uri)) {
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
                     },
                   ),
                 );
@@ -1248,8 +1273,8 @@ class HowToDownloadScreen extends StatelessWidget {
     final steps = <List<String>>[
       [
         state.tr(
-          'Open the site in the RJ Video Browser',
-          'RJ Video ব্রাউজারে সাইটটি খুলুন',
+          'Open the site in the RJFlix Browser',
+          'RJFlix ব্রাউজারে সাইটটি খুলুন',
         ),
         state.tr(
           'Tap the Browser tab and paste the video page link, or open it from the speed-dial shortcuts.',
@@ -1259,8 +1284,8 @@ class HowToDownloadScreen extends StatelessWidget {
       [
         state.tr('Play the video once', 'ভিডিওটি একবার চালান'),
         state.tr(
-          'RJ Video reads the media stream from the page automatically. A red "Download this video" button appears at the bottom.',
-          'RJ Video নিজেই পেজ থেকে ভিডিও স্ট্রিম খুঁজে নেয়। নিচে লাল "এই ভিডিও ডাউনলোড" বাটন দেখাবে।',
+          'RJFlix reads the media stream from the page automatically. A red "Download this video" button appears at the bottom.',
+          'RJFlix নিজেই পেজ থেকে ভিডিও স্ট্রিম খুঁজে নেয়। নিচে লাল "এই ভিডিও ডাউনলোড" বাটন দেখাবে।',
         ),
       ],
       [
@@ -1279,8 +1304,8 @@ class HowToDownloadScreen extends StatelessWidget {
           'Downloads থেকে অফলাইনে দেখুন',
         ),
         state.tr(
-          'Finished files play inside RJ Video. Tap "Open with…" to use MX Player or your gallery app.',
-          'ডাউনলোড শেষ হলে RJ Video-এ চালাতে পারবেন। MX Player বা গ্যালারিতে খুলতে "অন্য অ্যাপে খুলুন" চাপুন।',
+          'Finished files play inside RJFlix. Tap "Open with…" to use MX Player or your gallery app.',
+          'ডাউনলোড শেষ হলে RJFlix-এ চালাতে পারবেন। MX Player বা গ্যালারিতে খুলতে "অন্য অ্যাপে খুলুন" চাপুন।',
         ),
       ],
     ];

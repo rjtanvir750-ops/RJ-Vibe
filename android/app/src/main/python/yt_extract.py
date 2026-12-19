@@ -118,6 +118,49 @@ def playlist(url, cookie_header=None, limit=100):
         return json.dumps({"error": str(e)[:400]})
 
 
+def search(query, cookie_header=None, limit=20):
+    """YouTube search via yt-dlp (fallback when youtube_explode is blocked)."""
+    try:
+        import yt_dlp
+
+        options = _base_options(cookie_header)
+        options.update({
+            "extract_flat": "in_playlist",
+            "playlistend": int(limit),
+            "ignoreerrors": True,
+            "noplaylist": True,
+        })
+        target = "ytsearch%d:%s" % (int(limit), query)
+        with yt_dlp.YoutubeDL(options) as ydl:
+            info = ydl.extract_info(target, download=False)
+        if not info:
+            return json.dumps({"error": "no info"})
+        entries = []
+        for e in info.get("entries") or []:
+            if not e:
+                continue
+            eid = e.get("id") or ""
+            eurl = e.get("url") or e.get("webpage_url") or ""
+            if eurl and not eurl.startswith("http"):
+                eurl = "https://www.youtube.com/watch?v=" + eurl
+            thumbs = e.get("thumbnails") or []
+            thumb = e.get("thumbnail") or (thumbs[-1].get("url") if thumbs else "")
+            if eid and not thumb:
+                thumb = "https://i.ytimg.com/vi/%s/hqdefault.jpg" % eid
+            entries.append({
+                "id": eid,
+                "title": e.get("title") or "",
+                "url": eurl,
+                "duration": e.get("duration") or 0,
+                "uploader": e.get("uploader") or e.get("channel") or "",
+                "thumbnail": thumb or "",
+                "view_count": e.get("view_count") or 0,
+            })
+        return json.dumps({"count": len(entries), "entries": entries})
+    except Exception as e:
+        return json.dumps({"error": str(e)[:400]})
+
+
 def comments(url, cookie_header=None, limit=5):
     """Fetches the top comments of a video (best effort, YouTube)."""
     try:

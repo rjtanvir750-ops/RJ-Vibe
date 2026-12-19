@@ -180,6 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _runYoutubeSearch(AppState state, String query) async {
+    state.recordSearch(query);
     final token = ++_searchToken;
     setState(() {
       _searching = true;
@@ -432,7 +433,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 8),
             const Text(
-              'RJ Video',
+              'RJFlix',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
           ],
@@ -535,6 +536,76 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+
+            if (_showSearch && state.searchHistory.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          state.tr('Recent searches', 'সাম্প্রতিক খোঁজ'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: state.clearSearchHistory,
+                          child: Text(
+                            state.tr('Clear', 'মুছুন'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFEF4444),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final h in state.searchHistory.take(10))
+                          GestureDetector(
+                            onTap: () {
+                              _searchController.text = h;
+                              setState(() => _searchQuery = h);
+                              _runYoutubeSearch(state, h);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF27272E),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.history,
+                                    size: 13,
+                                    color: Colors.grey,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(h, style: const TextStyle(fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             if (_searching || _ytResults.isNotEmpty || _ytError != null) ...[
               Padding(

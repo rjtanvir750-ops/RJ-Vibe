@@ -13,7 +13,8 @@ import 'widgets/overlay_player.dart';
 import 'screens/adult_folder_screen.dart';
 import 'screens/browser_screen.dart';
 import 'screens/downloads_screen.dart';
-import 'screens/home_screen.dart';import 'screens/private_vault_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/private_vault_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
@@ -159,7 +160,7 @@ class _RJVibeAppState extends State<RJVibeApp> with WidgetsBindingObserver {
       appState: _appState,
       child: MaterialApp(
         navigatorKey: _navigatorKey,
-        title: 'RJ Video',
+        title: 'RJFlix',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,

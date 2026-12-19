@@ -15,7 +15,7 @@ import '../widgets/download_sheet.dart';
 
 class _BrowserTab {
   String url = '';
-  String title = 'RJ Video Browser';
+  String title = 'RJFlix Browser';
   bool incognito;
   WebViewController? controller;
   bool loadedOnce = false;
@@ -42,7 +42,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
   bool _incognito = false;
   int _loadingProgress = 0;
   String _currentUrl = '';
-  String _currentTitle = 'RJ Video Browser';
+  String _currentTitle = 'RJFlix Browser';
   String? _webError;
   bool _didApplyInitialUrl = false;
   String? _detectedMediaUrl;
@@ -65,7 +65,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     setState(() {
       _incognito = t.incognito;
       _currentUrl = t.url;
-      _currentTitle = t.title.isEmpty ? 'RJ Video Browser' : t.title;
+      _currentTitle = t.title.isEmpty ? 'RJFlix Browser' : t.title;
       _addressController.text = t.url;
       _detectedMediaUrl = (t.url.isNotEmpty && isDirectMediaUrl(t.url))
           ? t.url
@@ -187,10 +187,13 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final platform = controller.platform;
     if (platform is AndroidWebViewController) {
       platform.setMediaPlaybackRequiresUserGesture(false);
-    }
-    if (_desktopMode) {
-      controller.setUserAgent(
-        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      // A plain mobile-Chrome UA (without the WebView "wv" marker): sites
+      // like X and Google refuse sign-ins from marked WebView agents
+      // ("you are not allowed to log in at this time").
+      platform.setUserAgent(
+        _desktopMode
+            ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+            : 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
       );
     }
     tab.controller = controller;
@@ -345,7 +348,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   void _goHomeTab() {
     _tab.url = '';
-    _tab.title = 'RJ Video Browser';
+    _tab.title = 'RJFlix Browser';
     _applyTab();
   }
 
@@ -611,7 +614,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
     showDownloadOptionsSheet(
       context,
-      title: _currentTitle.isEmpty ? 'RJ Video video' : _currentTitle,
+      title: _currentTitle.isEmpty ? 'RJFlix video' : _currentTitle,
       url: target,
     );
   }
@@ -795,7 +798,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
     final rawName = segments.isNotEmpty ? segments.last.split('.').first : '';
     showDownloadOptionsSheet(
       context,
-      title: rawName.isEmpty ? 'RJ Video video' : rawName,
+      title: rawName.isEmpty ? 'RJFlix video' : rawName,
       url: link,
     );
   }

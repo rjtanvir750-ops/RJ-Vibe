@@ -646,8 +646,8 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                       const SizedBox(height: 4),
                       Text(
                         state.tr(
-                          'RJ Video will try to find a direct media or HLS stream on this link and download it.',
-                          'RJ Video এই লিংকে সরাসরি ভিডিও বা HLS স্ট্রিম খুঁজে ডাউনলোড করার চেষ্টা করবে।',
+                          'RJFlix will try to find a direct media or HLS stream on this link and download it.',
+                          'RJFlix এই লিংকে সরাসরি ভিডিও বা HLS স্ট্রিম খুঁজে ডাউনলোড করার চেষ্টা করবে।',
                         ),
                         style: const TextStyle(
                           fontSize: 12,
@@ -1027,8 +1027,8 @@ void _showServerOrBrowserHint(
       title: Text(state.tr('Web Video Link Detected', 'ওয়েব ভিডিও লিংক')),
       content: Text(
         state.tr(
-          'Direct .mp4/.m3u8 links download on-device immediately, and YouTube links are extracted inside the app. For other sites, open the page in the RJ Video Browser and tap the red download button once the video is playing, or set an extractor server in Download Settings.',
-          'সরাসরি .mp4/.m3u8 লিংক ও YouTube ভিডিও অ্যাপের ভেতরেই ডাউনলোড হয়। অন্য সাইটের ভিডিও পেজটি RJ Video ব্রাউজারে খুলে ভিডিও চলার সময় লাল ডাউনলোড বাটনে চাপুন, অথবা Download Settings-এ extractor server দিন।',
+          'Direct .mp4/.m3u8 links download on-device immediately, and YouTube links are extracted inside the app. For other sites, open the page in the RJFlix Browser and tap the red download button once the video is playing, or set an extractor server in Download Settings.',
+          'সরাসরি .mp4/.m3u8 লিংক ও YouTube ভিডিও অ্যাপের ভেতরেই ডাউনলোড হয়। অন্য সাইটের ভিডিও পেজটি RJFlix ব্রাউজারে খুলে ভিডিও চলার সময় লাল ডাউনলোড বাটনে চাপুন, অথবা Download Settings-এ extractor server দিন।',
         ),
         style: const TextStyle(color: Colors.white70, fontSize: 13),
       ),

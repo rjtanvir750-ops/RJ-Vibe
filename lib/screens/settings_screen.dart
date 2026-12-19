@@ -388,7 +388,7 @@ class SettingsScreen extends StatelessWidget {
             context,
             Icons.ios_share,
             const Color(0xFF06B6D4),
-            state.tr('Share RJ Video', 'RJ Video শেয়ার করুন'),
+            state.tr('Share RJFlix', 'RJFlix শেয়ার করুন'),
             state.tr('Recommend to friends', 'বন্ধুদের জানান'),
             onTap: () => _shareApp(context, state),
           ),
@@ -396,7 +396,7 @@ class SettingsScreen extends StatelessWidget {
             context,
             Icons.info_outline,
             Colors.grey,
-            state.tr('About RJ Video', 'RJ Video সম্পর্কে'),
+            state.tr('About RJFlix', 'RJFlix সম্পর্কে'),
             state.tr(
               'Video streaming & downloader',
               'ভিডিও স্ট্রিমিং ও ডাউনলোডার',
@@ -860,7 +860,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _shareApp(BuildContext context, AppState state) async {
     const text =
-        'RJ Video — stream & download videos from any site. '
+        'RJFlix — stream & download videos from any site. '
         'https://github.com/rjtanvir750-ops/RJ-Vibe';
     await Clipboard.setData(const ClipboardData(text: text));
     if (!context.mounted) return;
@@ -893,7 +893,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Text('RJ Video'),
+            const Text('RJFlix'),
           ],
         ),
         content: Text(
